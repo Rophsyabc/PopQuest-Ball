@@ -37,7 +37,8 @@ import {
   ArrowUp,
   Sparkles,
   ChevronRight,
-  ShoppingCart
+  ShoppingCart,
+  ArrowLeftRight
 } from 'lucide-react';
 import * as Tone from 'tone';
 import { toast } from '@/hooks/use-toast';
@@ -49,6 +50,7 @@ export default function PopQuest() {
     score: 0,
     highScore: 0,
     bubbles: [],
+    currentBubble: getRandomColor(),
     nextBubble: getRandomColor(),
     projectiles: [],
     isGameOver: false,
@@ -109,6 +111,7 @@ export default function PopQuest() {
       level,
       score: level === 1 ? 0 : prev.score,
       bubbles: createInitialGrid(level),
+      currentBubble: getRandomColor(),
       nextBubble: getRandomColor(),
       projectiles: [],
       isGameOver: false,
@@ -138,21 +141,20 @@ export default function PopQuest() {
     const vx = Math.cos(angle) * speed;
     const vy = Math.sin(angle) * speed;
 
-    const projectileType = activePowerup || gameState.nextBubble;
-
-    const newProjectile = {
-      id: `p-${Date.now()}`,
-      type: projectileType,
-      x: (containerRef.current?.clientWidth || 400) / 2,
-      y: (containerRef.current?.clientHeight || 600) - 60,
-      vx,
-      vy
-    };
+    const projectileType = activePowerup || gameState.currentBubble;
 
     setGameState(prev => ({
       ...prev,
-      projectiles: [newProjectile],
-      nextBubble: activePowerup ? prev.nextBubble : getRandomColor(),
+      projectiles: [{
+        id: `p-${Date.now()}`,
+        type: projectileType,
+        x: (containerRef.current?.clientWidth || 400) / 2,
+        y: (containerRef.current?.clientHeight || 600) - 60,
+        vx,
+        vy
+      }],
+      currentBubble: prev.nextBubble,
+      nextBubble: getRandomColor(),
       powerups: {
         ...prev.powerups,
         fireballCount: activePowerup === 'fireball' ? prev.powerups.fireballCount - 1 : prev.powerups.fireballCount,
@@ -165,7 +167,11 @@ export default function PopQuest() {
 
   const swapBubbles = () => {
     if (gameState.isProcessing || gameState.isPaused || activePowerup) return;
-    setGameState(prev => ({ ...prev, nextBubble: getRandomColor() }));
+    setGameState(prev => ({ 
+      ...prev, 
+      currentBubble: prev.nextBubble,
+      nextBubble: prev.currentBubble
+    }));
     playSound('powerup');
   };
 
@@ -369,7 +375,10 @@ export default function PopQuest() {
     let currentY = startY;
     let currentAngle = aimAngle;
     const step = 28;
-    const maxSteps = 14;
+    const maxSteps = 12;
+
+    const currentType = activePowerup || gameState.currentBubble;
+    const trajectoryColor = currentType === 'rainbow' ? 'white' : (BUBBLE_COLOR_MAP[currentType as BubbleColor] || 'white');
 
     for (let i = 0; i < maxSteps; i++) {
         currentX += Math.cos(currentAngle) * step;
@@ -389,8 +398,9 @@ export default function PopQuest() {
             cx={p.x} 
             cy={p.y} 
             r={3.5 - (i * 0.15)} 
-            fill="white" 
-            fillOpacity={0.7 - (i * 0.04)} 
+            fill={trajectoryColor} 
+            fillOpacity={0.8 - (i * 0.05)} 
+            filter="url(#soft-glow)"
         />
     ));
   };
@@ -398,24 +408,25 @@ export default function PopQuest() {
   const BubbleGradients = useMemo(() => (
       <defs>
           {BUBBLE_COLORS.map(color => (
-              <radialGradient key={color} id={`grad-${color}`} cx="40%" cy="40%" r="60%" fx="30%" fy="30%">
-                  <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.9" />
-                  <stop offset="25%" stopColor={BUBBLE_COLOR_MAP[color]} />
-                  <stop offset="85%" stopColor={BUBBLE_COLOR_MAP[color]} stopOpacity="0.9" />
-                  <stop offset="100%" stopColor="#000000" stopOpacity="0.5" />
+              <radialGradient key={color} id={`grad-${color}`} cx="35%" cy="35%" r="65%" fx="30%" fy="30%">
+                  <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
+                  <stop offset="15%" stopColor="#FFFFFF" stopOpacity="0.6" />
+                  <stop offset="45%" stopColor={BUBBLE_COLOR_MAP[color]} />
+                  <stop offset="90%" stopColor={BUBBLE_COLOR_MAP[color]} stopOpacity="0.8" />
+                  <stop offset="100%" stopColor="#000000" stopOpacity="0.6" />
               </radialGradient>
           ))}
-          <radialGradient id="grad-fireball" cx="40%" cy="40%" r="60%">
+          <radialGradient id="grad-fireball" cx="35%" cy="35%" r="65%">
               <stop offset="0%" stopColor="#FFF7E6" stopOpacity="0.95" />
               <stop offset="30%" stopColor="#FF9F43" />
               <stop offset="100%" stopColor="#EE5253" />
           </radialGradient>
-          <radialGradient id="grad-bomb" cx="40%" cy="40%" r="60%">
+          <radialGradient id="grad-bomb" cx="35%" cy="35%" r="65%">
               <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.8" />
               <stop offset="40%" stopColor="#4834d4" />
               <stop offset="100%" stopColor="#130f40" />
           </radialGradient>
-          <radialGradient id="grad-rock" cx="40%" cy="40%" r="60%">
+          <radialGradient id="grad-rock" cx="35%" cy="35%" r="65%">
               <stop offset="0%" stopColor="#BDC3C7" />
               <stop offset="100%" stopColor="#2C3E50" />
           </radialGradient>
@@ -431,6 +442,35 @@ export default function PopQuest() {
           </filter>
       </defs>
   ), []);
+
+  const renderBubbleGroup = (type: BubbleType, radius: number, isPopping: boolean = false) => {
+      const colorKey = type as BubbleColor;
+      return (
+        <>
+          <circle
+            r={radius - 0.5}
+            fill={type === 'rock' ? 'url(#grad-rock)' : type === 'fireball' ? 'url(#grad-fireball)' : type === 'bomb' ? 'url(#grad-bomb)' : type === 'rainbow' ? 'white' : `url(#grad-${type})`}
+            filter="url(#bubble-shadow)"
+            className={cn(type === 'rainbow' && "animate-rainbow")}
+          />
+          {/* Main 3D Highlighting */}
+          <ellipse cx={-radius/2.5} cy={-radius/2.5} rx={radius/2.2} ry={radius/3.2} fill="white" fillOpacity="0.6" />
+          {/* Specular Point */}
+          <circle cx={-radius/1.8} cy={-radius/1.8} r={radius/8} fill="white" fillOpacity="0.85" />
+          {/* Bottom Rim Light Reflection */}
+          <path d={`M ${-radius*0.6} ${radius*0.4} Q 0 ${radius*0.75} ${radius*0.6} ${radius*0.4}`} stroke="white" strokeWidth="1.5" strokeOpacity="0.25" fill="none" />
+          
+          {type === 'rock' && (
+              <path d={`M${-radius/3},${-radius/3} L${radius/3},${radius/3} M${-radius/3},${radius/3} L${radius/3},${-radius/3}`} stroke="#000" strokeWidth="2.5" strokeOpacity="0.5" strokeLinecap="round" />
+          )}
+          {gameState.colorblindMode && type in BUBBLE_SYMBOL_MAP && (
+            <text textAnchor="middle" dominantBaseline="middle" fill="white" fontSize="16" fontWeight="900" opacity={isPopping ? 0 : 0.8} style={{ textShadow: '1px 1px 2px black' }}>
+              {BUBBLE_SYMBOL_MAP[colorKey]}
+            </text>
+          )}
+        </>
+      );
+  };
 
   return (
     <div className={cn("game-container shadow-2xl overflow-hidden touch-none select-none relative bg-black", isShaking && "shake")}>
@@ -474,51 +514,43 @@ export default function PopQuest() {
 
           {gameState.bubbles.map(bubble => (
             <g key={bubble.id} transform={`translate(${bubble.x},${bubble.y})`} className={cn(bubble.isPopping && "bubble-pop", bubble.isFalling && "bubble-fall")}>
-              <circle
-                r={BUBBLE_RADIUS - 0.5}
-                fill={bubble.type === 'rock' ? 'url(#grad-rock)' : `url(#grad-${bubble.type})`}
-                filter="url(#bubble-shadow)"
-              />
-              {/* Gloss Layer 1: Main Highlight */}
-              <ellipse cx={-BUBBLE_RADIUS/2.5} cy={-BUBBLE_RADIUS/2.5} rx={BUBBLE_RADIUS/2.2} ry={BUBBLE_RADIUS/3} fill="white" fillOpacity="0.5" />
-              {/* Gloss Layer 2: Specular Dot */}
-              <circle cx={-BUBBLE_RADIUS/1.8} cy={-BUBBLE_RADIUS/1.8} r={BUBBLE_RADIUS/8} fill="white" fillOpacity="0.8" />
-              {/* Reflection Layer */}
-              <path d={`M ${-BUBBLE_RADIUS*0.6} ${BUBBLE_RADIUS*0.4} Q 0 ${BUBBLE_RADIUS*0.7} ${BUBBLE_RADIUS*0.6} ${BUBBLE_RADIUS*0.4}`} stroke="white" strokeWidth="1" strokeOpacity="0.2" fill="none" />
-              
-              {bubble.type === 'rock' && (
-                  <path d="M-7,-7 L7,7 M-7,7 L7,-7" stroke="#000" strokeWidth="2.5" strokeOpacity="0.4" strokeLinecap="round" />
-              )}
-              {gameState.colorblindMode && bubble.type in BUBBLE_SYMBOL_MAP && (
-                <text textAnchor="middle" dominantBaseline="middle" fill="white" fontSize="16" fontWeight="900" opacity={bubble.isPopping ? 0 : 0.8} style={{ textShadow: '1px 1px 2px black' }}>
-                  {BUBBLE_SYMBOL_MAP[bubble.type as BubbleColor]}
-                </text>
-              )}
+              {renderBubbleGroup(bubble.type, BUBBLE_RADIUS, !!bubble.isPopping)}
             </g>
           ))}
 
           {gameState.projectiles.map(p => (
             <g key={p.id} transform={`translate(${p.x},${p.y})`}>
-              <circle
-                r={BUBBLE_RADIUS}
-                fill={p.type === 'fireball' ? 'url(#grad-fireball)' : p.type === 'bomb' ? 'url(#grad-bomb)' : p.type === 'rainbow' ? 'white' : `url(#grad-${p.type})`}
-                className={cn(p.type === 'rainbow' && "animate-rainbow")}
-                filter="url(#soft-glow)"
-              />
-              <ellipse cx={-BUBBLE_RADIUS/2.5} cy={-BUBBLE_RADIUS/2.5} rx={BUBBLE_RADIUS/2} ry={BUBBLE_RADIUS/3} fill="white" fillOpacity="0.6" />
+              {renderBubbleGroup(p.type, BUBBLE_RADIUS)}
             </g>
           ))}
 
-          {/* Shooter Base Visuals */}
+          {/* Shooter HUD Visuals */}
           <g transform={`translate(${containerRef.current?.clientWidth ? containerRef.current.clientWidth / 2 : 200}, ${containerRef.current?.clientHeight ? containerRef.current.clientHeight - 60 : 540})`}>
-            <circle r="50" fill="rgba(255,255,255,0.03)" stroke="white" strokeOpacity="0.05" strokeWidth="1" />
-            <circle
-              r={BUBBLE_RADIUS + 3}
-              fill={activePowerup === 'fireball' ? 'url(#grad-fireball)' : activePowerup === 'bomb' ? 'url(#grad-bomb)' : activePowerup === 'rainbow' ? 'white' : `url(#grad-${gameState.nextBubble})`}
-              className={cn("transition-all duration-300 hover:scale-110 cursor-pointer shadow-inner", activePowerup === 'rainbow' && "animate-rainbow")}
-              filter="url(#soft-glow)"
-            />
-            <ellipse cx={-(BUBBLE_RADIUS+3)/2.5} cy={-(BUBBLE_RADIUS+3)/2.5} rx={(BUBBLE_RADIUS+3)/2} ry={(BUBBLE_RADIUS+3)/3} fill="white" fillOpacity="0.7" />
+            {/* Shooter Ring Base */}
+            <circle r="52" fill="rgba(255,255,255,0.04)" stroke="white" strokeOpacity="0.1" strokeWidth="1.5" />
+            <circle r="44" fill="none" stroke="white" strokeOpacity="0.05" strokeWidth="1" strokeDasharray="4 4" />
+            
+            {/* Current Bubble (Active) */}
+            <g className="cursor-pointer" onClick={swapBubbles}>
+              {renderBubbleGroup(activePowerup || gameState.currentBubble, BUBBLE_RADIUS + 4)}
+              <filter id="active-glow" x="-50%" y="-50%" width="200%" height="200%">
+                  <feGaussianBlur stdDeviation="3" />
+                  <feColorMatrix type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" />
+              </filter>
+            </g>
+
+            {/* Next Bubble (Queue) */}
+            <g transform={`translate(70, 0)`} onClick={swapBubbles} className="cursor-pointer transition-transform hover:scale-105">
+               <circle r={BUBBLE_RADIUS + 4} fill="rgba(255,255,255,0.05)" stroke="white" strokeOpacity="0.1" strokeWidth="1" />
+               <text x="0" y="-30" textAnchor="middle" fill="white" fillOpacity="0.4" fontSize="8" fontWeight="bold" className="uppercase tracking-widest">Next</text>
+               {renderBubbleGroup(gameState.nextBubble, BUBBLE_RADIUS - 2)}
+            </g>
+
+            {/* Swap Hint Icon */}
+            <g transform="translate(35, 35)">
+                <circle r="12" fill="black" fillOpacity="0.6" stroke="white" strokeOpacity="0.2" />
+                <path d="M-4,-2 L4,-2 M4,-2 L1,-5 M4,-2 L1,1 M4,2 L-4,2 M-4,2 L-1,5 M-4,2 L-1,-1" fill="none" stroke="white" strokeWidth="1.5" transform="rotate(45)" />
+            </g>
           </g>
 
           {comboText && (

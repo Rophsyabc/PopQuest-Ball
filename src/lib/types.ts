@@ -27,6 +27,7 @@ export interface GameState {
   score: number;
   highScore: number;
   bubbles: Bubble[];
+  currentBubble: BubbleType;
   nextBubble: BubbleType;
   projectiles: Projectile[];
   isGameOver: boolean;
@@ -46,11 +47,11 @@ export interface GameState {
 export const BUBBLE_COLORS: BubbleColor[] = ['red', 'blue', 'green', 'yellow', 'purple', 'cyan'];
 
 export const BUBBLE_COLOR_MAP: Record<BubbleColor, string> = {
-  red: '#FF1A1A',
-  blue: '#1A75FF',
-  green: '#2BFF2B',
-  yellow: '#FFFF00',
-  purple: '#BF00FF',
+  red: '#FF0033',
+  blue: '#0066FF',
+  green: '#00FF33',
+  yellow: '#FFCC00',
+  purple: '#CC00FF',
   cyan: '#00FFFF',
 };
 
