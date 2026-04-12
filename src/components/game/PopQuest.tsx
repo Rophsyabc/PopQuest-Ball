@@ -44,6 +44,8 @@ import * as Tone from 'tone';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
+const SHOOTER_Y_OFFSET = 140; // Raised to clear the footer
+
 export default function PopQuest() {
   const [gameState, setGameState] = useState<GameState>({
     level: 1,
@@ -149,7 +151,7 @@ export default function PopQuest() {
         id: `p-${Date.now()}`,
         type: projectileType,
         x: (containerRef.current?.clientWidth || 400) / 2,
-        y: (containerRef.current?.clientHeight || 600) - 60,
+        y: (containerRef.current?.clientHeight || 600) - SHOOTER_Y_OFFSET,
         vx,
         vy
       }],
@@ -331,7 +333,7 @@ export default function PopQuest() {
     const mouseY = clientY - rect.top;
 
     const shooterX = rect.width / 2;
-    const shooterY = rect.height - 60;
+    const shooterY = rect.height - SHOOTER_Y_OFFSET;
 
     if (e.type === 'mousedown' || e.type === 'touchstart') {
         const dx = mouseX - shooterX;
@@ -368,7 +370,7 @@ export default function PopQuest() {
     
     const width = containerRef.current?.clientWidth || 400;
     const startX = width / 2;
-    const startY = (containerRef.current?.clientHeight || 600) - 60;
+    const startY = (containerRef.current?.clientHeight || 600) - SHOOTER_Y_OFFSET;
     
     const points: {x: number, y: number}[] = [];
     let currentX = startX;
@@ -525,7 +527,7 @@ export default function PopQuest() {
           ))}
 
           {/* Shooter HUD Visuals */}
-          <g transform={`translate(${containerRef.current?.clientWidth ? containerRef.current.clientWidth / 2 : 200}, ${containerRef.current?.clientHeight ? containerRef.current.clientHeight - 60 : 540})`}>
+          <g transform={`translate(${containerRef.current?.clientWidth ? containerRef.current.clientWidth / 2 : 200}, ${containerRef.current?.clientHeight ? containerRef.current.clientHeight - SHOOTER_Y_OFFSET : 460})`}>
             {/* Shooter Ring Base */}
             <circle r="52" fill="rgba(255,255,255,0.04)" stroke="white" strokeOpacity="0.1" strokeWidth="1.5" />
             <circle r="44" fill="none" stroke="white" strokeOpacity="0.05" strokeWidth="1" strokeDasharray="4 4" />
