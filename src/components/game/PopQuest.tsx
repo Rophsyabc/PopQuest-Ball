@@ -176,6 +176,10 @@ export default function PopQuest() {
     playSound('powerup');
   };
 
+  const toggleColorblind = () => {
+    setGameState(prev => ({ ...prev, colorblindMode: !prev.colorblindMode }));
+  };
+
   const update = useCallback(() => {
     if (gameState.isPaused || gameState.isGameOver || gameState.isLevelComplete) return;
 
@@ -338,7 +342,7 @@ export default function PopQuest() {
     const shooterX = rect.width / 2;
     const shooterY = rect.height - SHOOTER_Y_OFFSET;
 
-    // Check if clicking near the shooter to swap
+    // Check if clicking near the shooter to swap (internal state swap still allowed, but preview is gone)
     if (e.type === 'mousedown' || e.type === 'touchstart') {
         const dx = mouseX - shooterX;
         const dy = mouseY - shooterY;
@@ -543,13 +547,6 @@ export default function PopQuest() {
               <text y="-38" textAnchor="middle" fill="white" fillOpacity="0.5" fontSize="10" fontWeight="bold" className="uppercase tracking-widest pointer-events-none">Shoot</text>
             </g>
 
-            {/* Next Bubble (Preview) */}
-            <g transform={`translate(80, 0)`} onClick={swapBubbles} className="cursor-pointer">
-               <circle r={BUBBLE_RADIUS + 4} fill="rgba(255,255,255,0.05)" stroke="white" strokeOpacity="0.1" />
-               <text y="-35" textAnchor="middle" fill="white" fillOpacity="0.3" fontSize="8" fontWeight="bold" className="uppercase tracking-widest pointer-events-none">Next</text>
-               {renderBubbleGroup(gameState.nextBubble, BUBBLE_RADIUS - 3)}
-            </g>
-
             {/* Swap Hint */}
             <g transform="translate(35, 35)" className="opacity-60 pointer-events-none">
                 <circle r="12" fill="black" fillOpacity="0.5" stroke="white" strokeOpacity="0.2" />
@@ -653,7 +650,7 @@ export default function PopQuest() {
                     <Play className="w-10 h-10 mr-4 fill-current" />
                     {gameState.score > 0 ? 'Resume' : 'Start'}
                   </Button>
-                  <Button variant="outline" onClick={() => setGameState(prev => ({ ...prev, colorblindMode: !prev.colorblindMode }))} className="py-7 rounded-2xl border-white/5 bg-white/5 font-black uppercase text-[10px] tracking-widest hover:bg-white/10">
+                  <Button variant="outline" onClick={toggleColorblind} className="py-7 rounded-2xl border-white/5 bg-white/5 font-black uppercase text-[10px] tracking-widest hover:bg-white/10">
                         {gameState.colorblindMode ? <EyeOff className="w-4 h-4 mr-2" /> : <Eye className="w-4 h-4 mr-2" />}
                         {gameState.colorblindMode ? 'Symbols: Off' : 'Symbols: On'}
                   </Button>
