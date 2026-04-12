@@ -1,6 +1,6 @@
 export type BubbleColor = 'red' | 'blue' | 'green' | 'yellow' | 'purple' | 'cyan';
 
-export type BubbleType = BubbleColor | 'fireball' | 'bomb' | 'rock' | 'empty';
+export type BubbleType = BubbleColor | 'fireball' | 'bomb' | 'rock' | 'rainbow' | 'empty';
 
 export interface Bubble {
   id: string;
@@ -25,6 +25,7 @@ export interface Projectile {
 export interface GameState {
   level: number;
   score: number;
+  highScore: number;
   bubbles: Bubble[];
   nextBubble: BubbleType;
   projectiles: Projectile[];
@@ -37,6 +38,7 @@ export interface GameState {
   powerups: {
     fireballCount: number;
     bombCount: number;
+    rainbowCount: number;
   };
 }
 

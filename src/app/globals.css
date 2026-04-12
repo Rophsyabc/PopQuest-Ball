@@ -50,3 +50,47 @@
   overflow: hidden;
   background: radial-gradient(circle at center, #1a1a1a 0%, #050505 100%);
 }
+
+@keyframes rainbow {
+  0% { fill: #FF5252; }
+  20% { fill: #FFD740; }
+  40% { fill: #4CAF50; }
+  60% { fill: #00BCD4; }
+  80% { fill: #E040FB; }
+  100% { fill: #FF5252; }
+}
+
+.animate-rainbow {
+  animation: rainbow 1s linear infinite;
+}
+
+@keyframes screen-shake {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(-5px, 5px); }
+  50% { transform: translate(5px, -5px); }
+  75% { transform: translate(-5px, -5px); }
+  100% { transform: translate(0, 0); }
+}
+
+.shake {
+  animation: screen-shake 0.2s ease-in-out;
+}
+
+.bubble-pop {
+  animation: pop 0.3s ease-out forwards;
+}
+
+.bubble-fall {
+  animation: fall 0.6s ease-in forwards;
+}
+
+@keyframes fall {
+  0% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(500px); opacity: 0; }
+}
+
+@keyframes pop {
+  0% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.4); opacity: 0.5; }
+  100% { transform: scale(0); opacity: 0; }
+}

@@ -18,13 +18,12 @@ export function createInitialGrid(level: number): Bubble[] {
   
   for (let r = 0; r < rowsToFill; r++) {
     for (let c = 0; c < (r % 2 === 0 ? GRID_WIDTH : GRID_WIDTH - 1); c++) {
-      // Add some rocks/special bubbles based on level
       let type: BubbleType = BUBBLE_COLORS[Math.floor(Math.random() * BUBBLE_COLORS.length)];
       if (level > 3 && Math.random() < 0.05) type = 'rock';
       
       const { x, y } = getBubblePosition(r, c);
       bubbles.push({
-        id: `b-${r}-${c}`,
+        id: `b-${r}-${c}-${Date.now()}-${Math.random()}`,
         type,
         row: r,
         col: c,
@@ -58,20 +57,37 @@ export function findNeighbors(row: number, col: number, bubbles: Bubble[]) {
 export function findMatchingCluster(bubble: Bubble, bubbles: Bubble[]): Bubble[] {
   if (bubble.type === 'rock') return [bubble];
   
+  // For rainbow bubbles, we pick the first color they touch as the match color
+  let matchType = bubble.type;
+  if (matchType === 'rainbow') {
+    const neighbors = findNeighbors(bubble.row, bubble.col, bubbles);
+    const adjacentColors = neighbors
+      .map(n => bubbles.find(b => b.row === n.row && b.col === n.col)?.type)
+      .filter(t => t && BUBBLE_COLORS.includes(t as any));
+    if (adjacentColors.length > 0) {
+      matchType = adjacentColors[0] as BubbleType;
+    } else {
+      return [bubble]; // Just the rainbow bubble itself if it touches nothing matching
+    }
+  }
+
   const cluster: Bubble[] = [bubble];
   const queue: Bubble[] = [bubble];
   const visited = new Set<string>([bubble.id]);
 
   while (queue.length > 0) {
     const current = queue.shift()!;
-    const neighbors = findNeighbors(current.row, current.col, bubbles);
+    const neighborsCoords = findNeighbors(current.row, current.col, bubbles);
     
-    for (const n of neighbors) {
+    for (const n of neighborsCoords) {
       const neighborBubble = bubbles.find(b => b.row === n.row && b.col === n.col);
-      if (neighborBubble && neighborBubble.type === bubble.type && !visited.has(neighborBubble.id)) {
-        visited.add(neighborBubble.id);
-        cluster.push(neighborBubble);
-        queue.push(neighborBubble);
+      if (neighborBubble && !visited.has(neighborBubble.id)) {
+        // Rainbow matches anything, or regular match
+        if (neighborBubble.type === matchType || neighborBubble.type === 'rainbow') {
+          visited.add(neighborBubble.id);
+          cluster.push(neighborBubble);
+          queue.push(neighborBubble);
+        }
       }
     }
   }
