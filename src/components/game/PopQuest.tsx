@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -27,7 +26,6 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { 
   Trophy, 
-  Coins, 
   Settings, 
   Play, 
   RotateCcw, 
@@ -36,7 +34,8 @@ import {
   Zap, 
   Bomb, 
   Home,
-  Info
+  Info,
+  Coins
 } from 'lucide-react';
 import { generateChallengeLevel } from '@/ai/flows/ai-generated-challenge-levels-flow';
 import * as Tone from 'tone';
@@ -59,7 +58,6 @@ export default function PopQuest() {
 
   const [isAiGenerating, setIsAiGenerating] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const requestRef = useRef<number>(null);
   const audioInitialized = useRef(false);
 
@@ -293,28 +291,28 @@ export default function PopQuest() {
   };
 
   return (
-    <div className="game-container shadow-2xl overflow-hidden touch-none select-none relative bg-white">
+    <div className="game-container shadow-2xl overflow-hidden touch-none select-none relative">
       {/* HUD - TOP */}
-      <div className="absolute top-0 left-0 right-0 p-4 z-10 flex justify-between items-center bg-white/80 backdrop-blur-sm border-b">
+      <div className="absolute top-0 left-0 right-0 p-4 z-10 flex justify-between items-center bg-background/80 backdrop-blur-sm border-b border-white/10">
         <div className="flex flex-col">
-          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">Level</span>
-          <span className="text-2xl font-bold text-primary font-headline">{gameState.level}</span>
+          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Level</span>
+          <span className="text-2xl font-black text-primary font-headline">{gameState.level}</span>
         </div>
         
         <div className="flex flex-col items-center">
-          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">Score</span>
+          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Score</span>
           <div className="flex items-center gap-2">
             <Trophy className="w-4 h-4 text-yellow-500" />
-            <span className="text-2xl font-bold font-headline">{gameState.score}</span>
+            <span className="text-2xl font-black font-headline text-white">{gameState.score}</span>
           </div>
         </div>
 
         <div className="flex gap-2">
-          <Button variant="ghost" size="icon" onClick={toggleColorblind} className="rounded-full">
+          <Button variant="ghost" size="icon" onClick={toggleColorblind} className="rounded-full hover:bg-white/10">
             {gameState.colorblindMode ? <EyeOff className="w-5 h-5 text-primary" /> : <Eye className="w-5 h-5 text-muted-foreground" />}
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => setGameState(p => ({...p, isPaused: true}))} className="rounded-full">
-            <Settings className="w-5 h-5" />
+          <Button variant="ghost" size="icon" onClick={() => setGameState(p => ({...p, isPaused: true}))} className="rounded-full hover:bg-white/10">
+            <Settings className="w-5 h-5 text-white" />
           </Button>
         </div>
       </div>
@@ -322,7 +320,7 @@ export default function PopQuest() {
       {/* GAME BOARD */}
       <div 
         ref={containerRef}
-        className="relative w-full h-full pt-20 overflow-hidden cursor-crosshair"
+        className="relative w-full h-full pt-20 overflow-hidden cursor-crosshair bg-background"
         onMouseDown={handleInteraction}
       >
         <svg className="w-full h-full pointer-events-none">
@@ -339,7 +337,7 @@ export default function PopQuest() {
                 cx={-4}
                 cy={-4}
                 fill="white"
-                fillOpacity={0.2}
+                fillOpacity={0.1}
               />
               {gameState.colorblindMode && bubble.type in BUBBLE_SYMBOL_MAP && (
                 <text
@@ -347,7 +345,7 @@ export default function PopQuest() {
                   dominantBaseline="middle"
                   fill="white"
                   fontSize="14"
-                  fontWeight="bold"
+                  fontWeight="black"
                 >
                   {BUBBLE_SYMBOL_MAP[bubble.type as BubbleColor]}
                 </text>
@@ -369,7 +367,7 @@ export default function PopQuest() {
                   dominantBaseline="middle"
                   fill="white"
                   fontSize="14"
-                  fontWeight="bold"
+                  fontWeight="black"
                 >
                   {BUBBLE_SYMBOL_MAP[p.type as BubbleColor]}
                 </text>
@@ -379,7 +377,7 @@ export default function PopQuest() {
 
           {/* Shooter Base */}
           <g transform={`translate(${containerRef.current?.clientWidth ? containerRef.current.clientWidth / 2 : 200}, ${containerRef.current?.clientHeight ? containerRef.current.clientHeight - 60 : 540})`}>
-            <circle r="40" fill="white" stroke="#eee" strokeWidth="2" />
+            <circle r="40" fill="hsl(var(--card))" stroke="rgba(255,255,255,0.1)" strokeWidth="2" />
             <circle
               r={BUBBLE_RADIUS}
               fill={BUBBLE_COLOR_MAP[gameState.nextBubble as BubbleColor] || '#555'}
@@ -391,7 +389,7 @@ export default function PopQuest() {
                   dominantBaseline="middle"
                   fill="white"
                   fontSize="14"
-                  fontWeight="bold"
+                  fontWeight="black"
                 >
                   {BUBBLE_SYMBOL_MAP[gameState.nextBubble as BubbleColor]}
                 </text>
@@ -401,14 +399,14 @@ export default function PopQuest() {
       </div>
 
       {/* FOOTER - POWERUPS */}
-      <div className="absolute bottom-0 left-0 right-0 p-4 flex justify-around items-center bg-white/60 backdrop-blur-md border-t">
-        <Button variant="outline" className="flex flex-col gap-0 h-14 w-16 rounded-xl border-2 hover:border-primary">
+      <div className="absolute bottom-0 left-0 right-0 p-4 flex justify-around items-center bg-background/60 backdrop-blur-md border-t border-white/10">
+        <Button variant="outline" className="flex flex-col gap-0 h-14 w-16 rounded-xl border-white/10 bg-white/5 hover:bg-white/10 hover:border-primary">
           <Zap className="w-5 h-5 text-orange-500" />
-          <span className="text-[10px] font-bold uppercase">{gameState.powerups.fireballCount}</span>
+          <span className="text-[10px] font-bold uppercase text-white">{gameState.powerups.fireballCount}</span>
         </Button>
-        <Button variant="outline" className="flex flex-col gap-0 h-14 w-16 rounded-xl border-2 hover:border-primary">
+        <Button variant="outline" className="flex flex-col gap-0 h-14 w-16 rounded-xl border-white/10 bg-white/5 hover:bg-white/10 hover:border-primary">
           <Bomb className="w-5 h-5 text-red-500" />
-          <span className="text-[10px] font-bold uppercase">{gameState.powerups.bombCount}</span>
+          <span className="text-[10px] font-bold uppercase text-white">{gameState.powerups.bombCount}</span>
         </Button>
         <Button 
             disabled={isAiGenerating}
@@ -422,29 +420,29 @@ export default function PopQuest() {
 
       {/* OVERLAYS */}
       {(gameState.isPaused || gameState.isGameOver || gameState.isLevelComplete) && (
-        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-6">
-          <Card className="w-full max-sm p-8 text-center animate-in zoom-in-95 duration-300">
+        <div className="absolute inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-6">
+          <Card className="w-full max-sm p-8 text-center animate-in zoom-in-95 duration-300 border-white/10 bg-card">
             {gameState.isLevelComplete ? (
               <>
-                <div className="w-20 h-20 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <div className="w-20 h-20 bg-yellow-500/10 rounded-full flex items-center justify-center mx-auto mb-4">
                   <Trophy className="w-10 h-10 text-yellow-500" />
                 </div>
-                <h2 className="text-3xl font-bold mb-2 font-headline">Level {gameState.level} Cleared!</h2>
+                <h2 className="text-3xl font-black mb-2 font-headline text-white">Level {gameState.level} Cleared!</h2>
                 <p className="text-muted-foreground mb-6">Great shooting! Your score: {gameState.score}</p>
                 <div className="flex flex-col gap-3">
-                  <Button onClick={() => startNewGame(gameState.level + 1)} className="w-full py-6 text-lg rounded-2xl bg-primary hover:bg-primary/90">
+                  <Button onClick={() => startNewGame(gameState.level + 1)} className="w-full py-6 text-lg rounded-2xl bg-primary hover:bg-primary/90 font-bold">
                     Next Level
                   </Button>
                 </div>
               </>
             ) : gameState.isGameOver ? (
               <>
-                <div className="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <div className="w-20 h-20 bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-4">
                   <RotateCcw className="w-10 h-10 text-red-500" />
                 </div>
-                <h2 className="text-3xl font-bold mb-2 font-headline">Game Over</h2>
+                <h2 className="text-3xl font-black mb-2 font-headline text-white">Game Over</h2>
                 <p className="text-muted-foreground mb-6">The bubbles reached the bottom! Try again?</p>
-                <Button onClick={() => startNewGame(gameState.level)} className="w-full py-6 text-lg rounded-2xl bg-primary hover:bg-primary/90">
+                <Button onClick={() => startNewGame(gameState.level)} className="w-full py-6 text-lg rounded-2xl bg-primary hover:bg-primary/90 font-bold">
                   Retry Level
                 </Button>
               </>
@@ -453,13 +451,13 @@ export default function PopQuest() {
                 <div className="flex justify-center mb-6">
                    <div className="text-6xl font-black text-primary font-headline tracking-tighter">PopQuest</div>
                 </div>
-                <h2 className="text-xl font-bold mb-6 font-headline">Ready to Pop?</h2>
+                <h2 className="text-xl font-bold mb-6 font-headline text-white">Ready to Pop?</h2>
                 <div className="grid grid-cols-1 gap-4">
-                  <Button onClick={() => setGameState(p => ({...p, isPaused: false}))} className="py-8 text-xl rounded-2xl bg-primary hover:bg-primary/90 shadow-xl shadow-primary/20">
+                  <Button onClick={() => setGameState(p => ({...p, isPaused: false}))} className="py-8 text-xl rounded-2xl bg-primary hover:bg-primary/90 shadow-xl shadow-primary/20 font-bold">
                     <Play className="w-6 h-6 mr-2 fill-current" />
                     {gameState.score > 0 ? 'Resume Game' : 'Start Playing'}
                   </Button>
-                  <Button variant="outline" onClick={() => startNewGame(1)} className="py-6 rounded-2xl">
+                  <Button variant="outline" onClick={() => startNewGame(1)} className="py-6 rounded-2xl border-white/10 hover:bg-white/5 font-bold text-white">
                     <RotateCcw className="w-5 h-5 mr-2" />
                     Reset Progress
                   </Button>
@@ -468,15 +466,15 @@ export default function PopQuest() {
                 <div className="mt-8 flex justify-between items-center px-4">
                     <div className="flex flex-col items-center">
                         <Coins className="w-6 h-6 text-yellow-500 mb-1" />
-                        <span className="text-sm font-bold">{gameState.coins}</span>
+                        <span className="text-sm font-bold text-white">{gameState.coins}</span>
                     </div>
-                    <div className="flex flex-col items-center">
+                    <div className="flex flex-col items-center cursor-pointer opacity-50 hover:opacity-100 transition-opacity">
                         <Home className="w-6 h-6 text-muted-foreground mb-1" />
-                        <span className="text-xs uppercase font-semibold">Menu</span>
+                        <span className="text-[10px] uppercase font-bold text-muted-foreground">Menu</span>
                     </div>
-                    <div className="flex flex-col items-center">
+                    <div className="flex flex-col items-center cursor-pointer opacity-50 hover:opacity-100 transition-opacity">
                         <Info className="w-6 h-6 text-muted-foreground mb-1" />
-                        <span className="text-xs uppercase font-semibold">About</span>
+                        <span className="text-[10px] uppercase font-bold text-muted-foreground">About</span>
                     </div>
                 </div>
               </>
