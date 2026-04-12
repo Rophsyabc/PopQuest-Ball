@@ -42,8 +42,8 @@ import * as Tone from 'tone';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
-// Increased offset to ensure shooter is well above the footer controls
-const SHOOTER_Y_OFFSET = 180; 
+// Increased offset to ensure shooter is completely clear of footer controls
+const SHOOTER_Y_OFFSET = 240; 
 
 export default function PopQuest() {
   const [gameState, setGameState] = useState<GameState>({
@@ -200,12 +200,16 @@ export default function PopQuest() {
 
       if (newY < -BUBBLE_RADIUS) return { ...prev, projectiles: [] };
 
+      // ROBUST COLLISION DETECTION
       let collision = false;
-      for (const b of prev.bubbles.filter(b => !b.isPopping && !b.isFalling)) {
+      const activeBubbles = prev.bubbles.filter(b => !b.isPopping && !b.isFalling);
+      
+      for (const b of activeBubbles) {
           const dx = x - b.x;
           const dy = newY - b.y;
           const distSq = dx * dx + dy * dy;
-          if (distSq < BUBBLE_DIAMETER * BUBBLE_DIAMETER * 0.95) {
+          // Use a slightly larger threshold (1.05) to ensure "stickiness"
+          if (distSq < BUBBLE_DIAMETER * BUBBLE_DIAMETER * 1.05) {
               collision = true;
               break;
           }
@@ -527,22 +531,22 @@ export default function PopQuest() {
             </g>
           ))}
 
-          {/* Shooter HUD (Raised to avoid footer overlap) */}
-          <g transform={`translate(${containerRef.current?.clientWidth ? containerRef.current.clientWidth / 2 : 200}, ${containerRef.current?.clientHeight ? containerRef.current.clientHeight - SHOOTER_Y_OFFSET : 460})`}>
+          {/* Shooter HUD (Raised significantly to avoid footer overlap) */}
+          <g transform={`translate(${containerRef.current?.clientWidth ? containerRef.current.clientWidth / 2 : 200}, ${containerRef.current?.clientHeight ? containerRef.current.clientHeight - SHOOTER_Y_OFFSET : 400})`}>
             {/* Shooter Visual Base */}
-            <circle r="55" fill="rgba(255,255,255,0.03)" stroke="white" strokeOpacity="0.1" strokeWidth="2" />
-            <circle r="48" fill="none" stroke="white" strokeOpacity="0.05" strokeWidth="1" strokeDasharray="4 4" />
+            <circle r="60" fill="rgba(255,255,255,0.03)" stroke="white" strokeOpacity="0.1" strokeWidth="2" />
+            <circle r="52" fill="none" stroke="white" strokeOpacity="0.05" strokeWidth="1" strokeDasharray="4 4" />
             
             {/* Current Bubble (Active) */}
             <g className="cursor-pointer" onClick={swapBubbles}>
               {renderBubbleGroup(activePowerup || gameState.currentBubble, BUBBLE_RADIUS + 5)}
-              <text y="-35" textAnchor="middle" fill="white" fillOpacity="0.5" fontSize="10" fontWeight="bold" className="uppercase tracking-widest pointer-events-none">Shoot</text>
+              <text y="-38" textAnchor="middle" fill="white" fillOpacity="0.5" fontSize="10" fontWeight="bold" className="uppercase tracking-widest pointer-events-none">Shoot</text>
             </g>
 
             {/* Next Bubble (Preview) */}
-            <g transform={`translate(75, 0)`} onClick={swapBubbles} className="cursor-pointer">
+            <g transform={`translate(80, 0)`} onClick={swapBubbles} className="cursor-pointer">
                <circle r={BUBBLE_RADIUS + 4} fill="rgba(255,255,255,0.05)" stroke="white" strokeOpacity="0.1" />
-               <text y="-32" textAnchor="middle" fill="white" fillOpacity="0.3" fontSize="8" fontWeight="bold" className="uppercase tracking-widest pointer-events-none">Next</text>
+               <text y="-35" textAnchor="middle" fill="white" fillOpacity="0.3" fontSize="8" fontWeight="bold" className="uppercase tracking-widest pointer-events-none">Next</text>
                {renderBubbleGroup(gameState.nextBubble, BUBBLE_RADIUS - 3)}
             </g>
 
@@ -569,7 +573,7 @@ export default function PopQuest() {
       </div>
 
       {/* Footer Power-up Bar */}
-      <div className="absolute bottom-0 left-0 right-0 p-4 flex justify-around items-center bg-black/80 backdrop-blur-3xl border-t border-white/5 z-20">
+      <div className="absolute bottom-0 left-0 right-0 p-4 pb-8 flex justify-around items-center bg-black/80 backdrop-blur-3xl border-t border-white/5 z-20">
         <Button 
             variant="ghost" 
             onClick={() => usePowerup('rainbow')}
