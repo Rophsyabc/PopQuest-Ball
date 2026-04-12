@@ -34,17 +34,16 @@ import {
   Zap, 
   Bomb, 
   Coins,
-  ArrowUp,
   Sparkles,
   ChevronRight,
-  ShoppingCart,
-  ArrowLeftRight
+  ShoppingCart
 } from 'lucide-react';
 import * as Tone from 'tone';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
-const SHOOTER_Y_OFFSET = 140; // Raised to clear the footer
+// Increased offset to ensure shooter is well above the footer controls
+const SHOOTER_Y_OFFSET = 180; 
 
 export default function PopQuest() {
   const [gameState, setGameState] = useState<GameState>({
@@ -335,10 +334,11 @@ export default function PopQuest() {
     const shooterX = rect.width / 2;
     const shooterY = rect.height - SHOOTER_Y_OFFSET;
 
+    // Check if clicking near the shooter to swap
     if (e.type === 'mousedown' || e.type === 'touchstart') {
         const dx = mouseX - shooterX;
         const dy = mouseY - shooterY;
-        if (Math.sqrt(dx*dx + dy*dy) < 50) {
+        if (Math.sqrt(dx*dx + dy*dy) < 60) {
             swapBubbles();
             return;
         }
@@ -380,7 +380,8 @@ export default function PopQuest() {
     const maxSteps = 12;
 
     const currentType = activePowerup || gameState.currentBubble;
-    const trajectoryColor = currentType === 'rainbow' ? 'white' : (BUBBLE_COLOR_MAP[currentType as BubbleColor] || 'white');
+    const colorKey = currentType as BubbleColor;
+    const trajectoryColor = currentType === 'rainbow' ? 'white' : (BUBBLE_COLOR_MAP[colorKey] || 'white');
 
     for (let i = 0; i < maxSteps; i++) {
         currentX += Math.cos(currentAngle) * step;
@@ -455,11 +456,9 @@ export default function PopQuest() {
             filter="url(#bubble-shadow)"
             className={cn(type === 'rainbow' && "animate-rainbow")}
           />
-          {/* Main 3D Highlighting */}
+          {/* 3D Glass Highlights */}
           <ellipse cx={-radius/2.5} cy={-radius/2.5} rx={radius/2.2} ry={radius/3.2} fill="white" fillOpacity="0.6" />
-          {/* Specular Point */}
           <circle cx={-radius/1.8} cy={-radius/1.8} r={radius/8} fill="white" fillOpacity="0.85" />
-          {/* Bottom Rim Light Reflection */}
           <path d={`M ${-radius*0.6} ${radius*0.4} Q 0 ${radius*0.75} ${radius*0.6} ${radius*0.4}`} stroke="white" strokeWidth="1.5" strokeOpacity="0.25" fill="none" />
           
           {type === 'rock' && (
@@ -476,6 +475,7 @@ export default function PopQuest() {
 
   return (
     <div className={cn("game-container shadow-2xl overflow-hidden touch-none select-none relative bg-black", isShaking && "shake")}>
+      {/* Header UI */}
       <div className="absolute top-0 left-0 right-0 p-4 z-10 flex justify-between items-center bg-black/70 backdrop-blur-2xl border-b border-white/5">
         <div className="flex flex-col">
           <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em]">Stage</span>
@@ -501,6 +501,7 @@ export default function PopQuest() {
         </div>
       </div>
 
+      {/* Main Game Surface */}
       <div 
         ref={containerRef}
         className="relative w-full h-full pt-20 overflow-hidden cursor-crosshair bg-[radial-gradient(circle_at_top,_#1a1a1a_0%,_#000_100%)]"
@@ -526,35 +527,33 @@ export default function PopQuest() {
             </g>
           ))}
 
-          {/* Shooter HUD Visuals */}
+          {/* Shooter HUD (Raised to avoid footer overlap) */}
           <g transform={`translate(${containerRef.current?.clientWidth ? containerRef.current.clientWidth / 2 : 200}, ${containerRef.current?.clientHeight ? containerRef.current.clientHeight - SHOOTER_Y_OFFSET : 460})`}>
-            {/* Shooter Ring Base */}
-            <circle r="52" fill="rgba(255,255,255,0.04)" stroke="white" strokeOpacity="0.1" strokeWidth="1.5" />
-            <circle r="44" fill="none" stroke="white" strokeOpacity="0.05" strokeWidth="1" strokeDasharray="4 4" />
+            {/* Shooter Visual Base */}
+            <circle r="55" fill="rgba(255,255,255,0.03)" stroke="white" strokeOpacity="0.1" strokeWidth="2" />
+            <circle r="48" fill="none" stroke="white" strokeOpacity="0.05" strokeWidth="1" strokeDasharray="4 4" />
             
             {/* Current Bubble (Active) */}
             <g className="cursor-pointer" onClick={swapBubbles}>
-              {renderBubbleGroup(activePowerup || gameState.currentBubble, BUBBLE_RADIUS + 4)}
-              <filter id="active-glow" x="-50%" y="-50%" width="200%" height="200%">
-                  <feGaussianBlur stdDeviation="3" />
-                  <feColorMatrix type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" />
-              </filter>
+              {renderBubbleGroup(activePowerup || gameState.currentBubble, BUBBLE_RADIUS + 5)}
+              <text y="-35" textAnchor="middle" fill="white" fillOpacity="0.5" fontSize="10" fontWeight="bold" className="uppercase tracking-widest pointer-events-none">Shoot</text>
             </g>
 
-            {/* Next Bubble (Queue) */}
-            <g transform={`translate(70, 0)`} onClick={swapBubbles} className="cursor-pointer transition-transform hover:scale-105">
-               <circle r={BUBBLE_RADIUS + 4} fill="rgba(255,255,255,0.05)" stroke="white" strokeOpacity="0.1" strokeWidth="1" />
-               <text x="0" y="-30" textAnchor="middle" fill="white" fillOpacity="0.4" fontSize="8" fontWeight="bold" className="uppercase tracking-widest">Next</text>
-               {renderBubbleGroup(gameState.nextBubble, BUBBLE_RADIUS - 2)}
+            {/* Next Bubble (Preview) */}
+            <g transform={`translate(75, 0)`} onClick={swapBubbles} className="cursor-pointer">
+               <circle r={BUBBLE_RADIUS + 4} fill="rgba(255,255,255,0.05)" stroke="white" strokeOpacity="0.1" />
+               <text y="-32" textAnchor="middle" fill="white" fillOpacity="0.3" fontSize="8" fontWeight="bold" className="uppercase tracking-widest pointer-events-none">Next</text>
+               {renderBubbleGroup(gameState.nextBubble, BUBBLE_RADIUS - 3)}
             </g>
 
-            {/* Swap Hint Icon */}
-            <g transform="translate(35, 35)">
-                <circle r="12" fill="black" fillOpacity="0.6" stroke="white" strokeOpacity="0.2" />
+            {/* Swap Hint */}
+            <g transform="translate(35, 35)" className="opacity-60 pointer-events-none">
+                <circle r="12" fill="black" fillOpacity="0.5" stroke="white" strokeOpacity="0.2" />
                 <path d="M-4,-2 L4,-2 M4,-2 L1,-5 M4,-2 L1,1 M4,2 L-4,2 M-4,2 L-1,5 M-4,2 L-1,-1" fill="none" stroke="white" strokeWidth="1.5" transform="rotate(45)" />
             </g>
           </g>
 
+          {/* Overlays */}
           {comboText && (
               <text x={comboText.x} y={comboText.y - 50} textAnchor="middle" fill="#FFC312" fontSize="28" fontWeight="900" className="animate-bounce italic" style={{ filter: 'drop-shadow(0 0 8px rgba(255,195,18,0.6))' }}>
                   {comboText.text}
@@ -569,11 +568,12 @@ export default function PopQuest() {
         </svg>
       </div>
 
-      <div className="absolute bottom-0 left-0 right-0 p-4 flex justify-around items-center bg-black/80 backdrop-blur-3xl border-t border-white/5">
+      {/* Footer Power-up Bar */}
+      <div className="absolute bottom-0 left-0 right-0 p-4 flex justify-around items-center bg-black/80 backdrop-blur-3xl border-t border-white/5 z-20">
         <Button 
             variant="ghost" 
             onClick={() => usePowerup('rainbow')}
-            className={cn("flex flex-col gap-0.5 h-16 w-16 rounded-3xl bg-white/5 transition-all duration-300", activePowerup === 'rainbow' && "bg-white/20 scale-110 shadow-[0_0_15px_rgba(255,255,255,0.3)]")}
+            className={cn("flex flex-col gap-0.5 h-16 w-16 rounded-3xl bg-white/5 transition-all", activePowerup === 'rainbow' && "bg-white/20 scale-110 shadow-[0_0_15px_rgba(255,255,255,0.3)]")}
         >
           <Sparkles className={cn("w-6 h-6", gameState.powerups.rainbowCount > 0 ? "text-cyan-400" : "text-muted-foreground")} />
           <span className="text-[10px] font-black">{gameState.powerups.rainbowCount}</span>
@@ -581,7 +581,7 @@ export default function PopQuest() {
         <Button 
             variant="ghost" 
             onClick={() => usePowerup('fireball')}
-            className={cn("flex flex-col gap-0.5 h-16 w-16 rounded-3xl bg-white/5 transition-all duration-300", activePowerup === 'fireball' && "bg-orange-500/20 scale-110 shadow-[0_0_15px_rgba(255,165,0,0.3)]")}
+            className={cn("flex flex-col gap-0.5 h-16 w-16 rounded-3xl bg-white/5 transition-all", activePowerup === 'fireball' && "bg-orange-500/20 scale-110 shadow-[0_0_15px_rgba(255,165,0,0.3)]")}
         >
           <Zap className={cn("w-6 h-6", gameState.powerups.fireballCount > 0 ? "text-orange-400" : "text-muted-foreground")} />
           <span className="text-[10px] font-black">{gameState.powerups.fireballCount}</span>
@@ -589,7 +589,7 @@ export default function PopQuest() {
         <Button 
             variant="ghost" 
             onClick={() => usePowerup('bomb')}
-            className={cn("flex flex-col gap-0.5 h-16 w-16 rounded-3xl bg-white/5 transition-all duration-300", activePowerup === 'bomb' && "bg-red-500/20 scale-110 shadow-[0_0_15px_rgba(255,0,0,0.3)]")}
+            className={cn("flex flex-col gap-0.5 h-16 w-16 rounded-3xl bg-white/5 transition-all", activePowerup === 'bomb' && "bg-red-500/20 scale-110 shadow-[0_0_15px_rgba(255,0,0,0.3)]")}
         >
           <Bomb className={cn("w-6 h-6", gameState.powerups.bombCount > 0 ? "text-red-500" : "text-muted-foreground")} />
           <span className="text-[10px] font-black">{gameState.powerups.bombCount}</span>
@@ -598,7 +598,7 @@ export default function PopQuest() {
         <div className="h-8 w-[1px] bg-white/10" />
 
         <Button 
-            onClick={() => toast({ title: "Shop", description: "Vibrant themes and more coming soon!" })}
+            onClick={() => toast({ title: "Store", description: "Vibrant themes and more coming soon!" })}
             variant="default" className="flex flex-col gap-0 h-16 px-8 rounded-3xl bg-primary hover:bg-primary/90 shadow-[0_4px_15px_rgba(255,100,0,0.4)]"
         >
           <ShoppingCart className="w-5 h-5 mb-0.5" />
@@ -606,6 +606,7 @@ export default function PopQuest() {
         </Button>
       </div>
 
+      {/* Game Over / Pause Overlays */}
       {(gameState.isPaused || gameState.isGameOver || gameState.isLevelComplete) && (
         <div className="absolute inset-0 bg-black/95 backdrop-blur-lg z-50 flex items-center justify-center p-6">
           <Card className="w-full max-w-sm p-8 text-center border-white/5 bg-neutral-900 shadow-[0_0_40px_rgba(0,0,0,0.8)]">
