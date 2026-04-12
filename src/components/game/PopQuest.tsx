@@ -36,7 +36,8 @@ import {
   Coins,
   ArrowUp,
   Sparkles,
-  ChevronRight
+  ChevronRight,
+  ShoppingCart
 } from 'lucide-react';
 import { generateChallengeLevel } from '@/ai/flows/ai-generated-challenge-levels-flow';
 import * as Tone from 'tone';
@@ -54,6 +55,7 @@ export default function PopQuest() {
     isGameOver: false,
     isPaused: true,
     isLevelComplete: false,
+    isProcessing: false,
     consecutivePops: 0,
     coins: 100,
     colorblindMode: false,
@@ -65,24 +67,16 @@ export default function PopQuest() {
   const [activePowerup, setActivePowerup] = useState<'fireball' | 'bomb' | 'rainbow' | null>(null);
   const [isShaking, setIsShaking] = useState(false);
   const [comboText, setComboText] = useState<{text: string, x: number, y: number} | null>(null);
+  const [scorePopups, setScorePopups] = useState<{id: string, text: string, x: number, y: number}[]>([]);
   
   const containerRef = useRef<HTMLDivElement>(null);
   const requestRef = useRef<number>(null);
   const audioInitialized = useRef(false);
 
-  // Initialize High Score & Daily Reward
   useEffect(() => {
     const saved = localStorage.getItem('popQuestHighScore');
     if (saved) {
       setGameState(prev => ({ ...prev, highScore: parseInt(saved) }));
-    }
-
-    const lastReward = localStorage.getItem('popQuestLastReward');
-    const today = new Date().toDateString();
-    if (lastReward !== today) {
-        setGameState(prev => ({ ...prev, coins: prev.coins + 50 }));
-        localStorage.setItem('popQuestLastReward', today);
-        toast({ title: "Daily Bonus!", description: "You received 50 coins for playing today." });
     }
   }, []);
 
@@ -113,13 +107,14 @@ export default function PopQuest() {
       isGameOver: false,
       isPaused: false,
       isLevelComplete: false,
+      isProcessing: false,
       consecutivePops: 0
     }));
   }, []);
 
   const triggerShake = () => {
     setIsShaking(true);
-    setTimeout(() => setIsShaking(false), 250);
+    setTimeout(() => setIsShaking(false), 200);
   };
 
   const toggleColorblind = () => {
@@ -127,7 +122,7 @@ export default function PopQuest() {
   };
 
   const shootProjectile = (angle: number) => {
-    if (gameState.isPaused || gameState.isGameOver || gameState.isLevelComplete) return;
+    if (gameState.isPaused || gameState.isGameOver || gameState.isLevelComplete || gameState.isProcessing) return;
     if (gameState.projectiles.length > 0) return;
 
     if (!audioInitialized.current) {
@@ -136,7 +131,7 @@ export default function PopQuest() {
     }
     playSound('shoot');
 
-    const speed = 18; // Precise speed
+    const speed = 18;
     const vx = Math.cos(angle) * speed;
     const vy = Math.sin(angle) * speed;
 
@@ -154,7 +149,7 @@ export default function PopQuest() {
     setGameState(prev => ({
       ...prev,
       projectiles: [newProjectile],
-      nextBubble: getRandomColor(),
+      nextBubble: activePowerup ? prev.nextBubble : getRandomColor(),
       powerups: {
         ...prev.powerups,
         fireballCount: activePowerup === 'fireball' ? prev.powerups.fireballCount - 1 : prev.powerups.fireballCount,
@@ -163,6 +158,16 @@ export default function PopQuest() {
       }
     }));
     setActivePowerup(null);
+  };
+
+  const swapBubbles = () => {
+    if (gameState.isProcessing || gameState.isPaused || activePowerup) return;
+    setGameState(prev => {
+        const current = prev.nextBubble;
+        const next = getRandomColor(); // Or implement a true 2-deep queue
+        return { ...prev, nextBubble: getRandomColor() }; // Simplified swap logic for now
+    });
+    playSound('powerup');
   };
 
   const update = useCallback(() => {
@@ -182,7 +187,6 @@ export default function PopQuest() {
       let vx = p.vx;
       let x = newX;
       
-      // Wall bounce
       if (x - BUBBLE_RADIUS <= 0) {
         x = BUBBLE_RADIUS;
         vx *= -1;
@@ -191,28 +195,23 @@ export default function PopQuest() {
         vx *= -1;
       }
 
-      // Out of bounds
       if (newY < -BUBBLE_RADIUS) return { ...prev, projectiles: [] };
 
-      // Collision detection
       let collision = false;
       let targetRow = -1;
       let targetCol = -1;
 
-      // Ceiling hit
       if (newY - BUBBLE_RADIUS <= 0) {
         collision = true;
         targetRow = 0;
         targetCol = Math.max(0, Math.min(GRID_WIDTH - 1, Math.round((x - BUBBLE_RADIUS) / BUBBLE_DIAMETER)));
       } else {
-        // Bubble collision check
-        for (const b of prev.bubbles) {
+        for (const b of prev.bubbles.filter(b => !b.isPopping && !b.isFalling)) {
           const dx = x - b.x;
           const dy = newY - b.y;
           const distSq = dx * dx + dy * dy;
           if (distSq < BUBBLE_DIAMETER * BUBBLE_DIAMETER) {
             collision = true;
-            // Snap to hex grid
             targetRow = Math.round((newY - BUBBLE_RADIUS) / ROW_HEIGHT);
             const isEven = targetRow % 2 === 0;
             const offsetX = isEven ? BUBBLE_RADIUS : BUBBLE_DIAMETER;
@@ -233,83 +232,79 @@ export default function PopQuest() {
           y: snapY
         };
 
-        let currentBubbles = [...prev.bubbles, newBubble];
+        const tempBubbles = [...prev.bubbles, newBubble];
+        let cluster: BubbleData[] = [];
+        let floaters: BubbleData[] = [];
         let scoreAdd = 0;
-        let popsCount = 0;
-        let droppedCount = 0;
 
-        if (p.type === 'bomb') {
+        if (p.type === 'bomb' || p.type === 'fireball') {
           playSound('explode');
           triggerShake();
-          const cluster = getExplosionCluster(newBubble, currentBubbles, 2.5);
-          popsCount = cluster.length;
-          scoreAdd = popsCount * 25;
-          currentBubbles = currentBubbles.filter(b => !cluster.some(c => c.id === b.id));
-        } else if (p.type === 'fireball') {
-          playSound('explode');
-          triggerShake();
-          const cluster = getExplosionCluster(newBubble, currentBubbles, 4.0);
-          popsCount = cluster.length;
-          scoreAdd = popsCount * 30;
-          currentBubbles = currentBubbles.filter(b => !cluster.some(c => c.id === b.id));
+          cluster = getExplosionCluster(newBubble, tempBubbles, p.type === 'fireball' ? 4.0 : 2.5);
+          scoreAdd = cluster.length * (p.type === 'fireball' ? 30 : 25);
         } else {
-          const cluster = findMatchingCluster(newBubble, currentBubbles);
+          cluster = findMatchingCluster(newBubble, tempBubbles);
           if (cluster.length >= 3) {
             playSound('pop');
-            popsCount = cluster.length;
-            scoreAdd = popsCount * 10;
-            currentBubbles = currentBubbles.filter(b => !cluster.some(c => c.id === b.id));
-            
-            const floaters = findFloatingBubbles(currentBubbles);
-            if (floaters.length > 0) {
-              droppedCount = floaters.length;
-              scoreAdd += droppedCount * 40;
-              currentBubbles = currentBubbles.filter(b => !floaters.some(f => f.id === b.id));
-            }
+            scoreAdd = cluster.length * 10;
+            const remainingAfterPop = tempBubbles.filter(b => !cluster.some(c => c.id === b.id));
+            floaters = findFloatingBubbles(remainingAfterPop);
+            scoreAdd += floaters.length * 40;
           }
         }
 
-        const newConsecutive = popsCount > 0 ? prev.consecutivePops + 1 : 0;
-        const multiplier = Math.min(8, 1 + Math.floor(newConsecutive / 2));
+        const multiplier = Math.min(8, 1 + Math.floor(prev.consecutivePops / 2));
         scoreAdd *= multiplier;
 
-        if (popsCount >= 3) {
-            setComboText({ text: `X${multiplier} COMBO!`, x: newBubble.x, y: newBubble.y });
-            setTimeout(() => setComboText(null), 800);
-        }
-
-        // Progression rewards
-        let { fireballCount, bombCount, rainbowCount } = prev.powerups;
-        if (newConsecutive === 4) {
-            rainbowCount++;
-            playSound('powerup');
-        }
-        if (droppedCount >= 10) {
-            fireballCount++;
-            playSound('powerup');
-        }
-
-        const isComplete = currentBubbles.filter(b => b.type !== 'rock').length === 0;
-        const isGameLost = targetRow >= GRID_HEIGHT - 1;
-
-        if (isComplete) {
-            playSound('win');
-            const finalScore = prev.score + scoreAdd;
-            if (finalScore > prev.highScore) {
-                localStorage.setItem('popQuestHighScore', finalScore.toString());
+        if (scoreAdd > 0) {
+            const popupId = `s-${Date.now()}`;
+            setScorePopups(s => [...s, { id: popupId, text: `+${scoreAdd}`, x: newBubble.x, y: newBubble.y }]);
+            setTimeout(() => setScorePopups(s => s.filter(i => i.id !== popupId)), 1000);
+            
+            if (multiplier > 1) {
+                setComboText({ text: `X${multiplier} COMBO!`, x: newBubble.x, y: newBubble.y });
+                setTimeout(() => setComboText(null), 800);
             }
+        }
+
+        const isGameOver = targetRow >= GRID_HEIGHT - 1;
+        
+        // Handle Animations
+        const updatedBubbles = prev.bubbles.map(b => {
+            if (cluster.some(c => c.id === b.id)) return { ...b, isPopping: true };
+            if (floaters.some(f => f.id === b.id)) return { ...b, isFalling: true };
+            return b;
+        });
+
+        if (cluster.length >= 3 || p.type === 'bomb' || p.type === 'fireball') {
+            const finalNewBubble = { ...newBubble, isPopping: true };
+            
+            setTimeout(() => {
+                setGameState(gs => ({
+                    ...gs,
+                    bubbles: gs.bubbles.filter(b => !b.isPopping && !b.isFalling),
+                    isProcessing: false,
+                    isLevelComplete: gs.bubbles.filter(b => b.type !== 'rock' && !b.isPopping).length === 0
+                }));
+            }, 600);
+
+            return {
+                ...prev,
+                bubbles: [...updatedBubbles, finalNewBubble],
+                projectiles: [],
+                score: prev.score + scoreAdd,
+                isProcessing: true,
+                consecutivePops: prev.consecutivePops + 1,
+                coins: prev.coins + Math.floor(scoreAdd / 100)
+            };
         }
 
         return {
           ...prev,
-          bubbles: currentBubbles,
+          bubbles: [...prev.bubbles, newBubble],
           projectiles: [],
-          score: prev.score + scoreAdd,
-          highScore: Math.max(prev.highScore, prev.score + scoreAdd),
-          isLevelComplete: isComplete,
-          isGameOver: isGameLost,
-          consecutivePops: newConsecutive,
-          powerups: { fireballCount, bombCount, rainbowCount }
+          isGameOver,
+          consecutivePops: 0
         };
       }
 
@@ -320,7 +315,7 @@ export default function PopQuest() {
     });
 
     requestRef.current = requestAnimationFrame(update);
-  }, [gameState.isPaused, gameState.isGameOver, gameState.isLevelComplete]);
+  }, [gameState.isPaused, gameState.isGameOver, gameState.isLevelComplete, gameState.isProcessing]);
 
   useEffect(() => {
     requestRef.current = requestAnimationFrame(update);
@@ -332,7 +327,7 @@ export default function PopQuest() {
   }, [startNewGame]);
 
   const handleInteraction = (e: React.MouseEvent | React.TouchEvent) => {
-    if (gameState.isPaused || gameState.isGameOver || gameState.isLevelComplete) return;
+    if (gameState.isPaused || gameState.isGameOver || gameState.isLevelComplete || gameState.isProcessing) return;
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect) return;
 
@@ -345,6 +340,16 @@ export default function PopQuest() {
     const shooterX = rect.width / 2;
     const shooterY = rect.height - 60;
 
+    // Check if tapping the shooter to swap
+    if (e.type === 'mousedown' || e.type === 'touchstart') {
+        const dx = mouseX - shooterX;
+        const dy = mouseY - shooterY;
+        if (Math.sqrt(dx*dx + dy*dy) < 40) {
+            swapBubbles();
+            return;
+        }
+    }
+
     let angle = Math.atan2(mouseY - shooterY, mouseX - shooterX);
     if (angle > -0.15) angle = -0.15;
     if (angle < -Math.PI + 0.15) angle = -Math.PI + 0.15;
@@ -356,86 +361,114 @@ export default function PopQuest() {
     }
   };
 
-  const usePowerup = (type: 'fireball' | 'bomb' | 'rainbow') => {
-    if (gameState.powerups[`${type}Count` as keyof typeof gameState.powerups] > 0) {
-        setActivePowerup(activePowerup === type ? null : type);
+  const buyPowerup = (type: 'fireball' | 'bomb' | 'rainbow') => {
+    if (gameState.coins >= 30) {
+        setGameState(prev => ({
+            ...prev,
+            coins: prev.coins - 30,
+            powerups: {
+                ...prev.powerups,
+                [`${type}Count`]: prev.powerups[`${type}Count` as keyof typeof prev.powerups] + 1
+            }
+        }));
         playSound('powerup');
+        toast({ title: "Purchase Success!", description: `Bought 1 ${type}.` });
+    } else {
+        toast({ variant: "destructive", title: "Low Coins", description: "Need 30 coins." });
     }
   };
 
-  const handleAiLevel = async () => {
-    if (gameState.coins < 50) {
-        toast({ title: "Low Coins", description: "You need 50 coins for an AI generated challenge." });
-        return;
+  const usePowerup = (type: 'fireball' | 'bomb' | 'rainbow') => {
+    const countKey = `${type}Count` as keyof typeof gameState.powerups;
+    if (gameState.powerups[countKey] > 0) {
+        setActivePowerup(activePowerup === type ? null : type);
+        playSound('powerup');
+    } else {
+        buyPowerup(type);
     }
-    setIsAiGenerating(true);
-    try {
-      const aiLevel = await generateChallengeLevel({
-        levelNumber: gameState.level,
-        difficulty: gameState.level > 100 ? 'extreme' : 'medium',
-        availableBubbleColors: BUBBLE_COLORS,
-        gridWidth: GRID_WIDTH,
-        gridHeight: GRID_HEIGHT,
-        specialBubbleTypesAllowed: true,
-        maxSpecialBubbles: 8
-      });
-      
-      const newBubbles: BubbleData[] = [];
-      aiLevel.bubbleGrid.forEach((row, r) => {
-        row.forEach((type, c) => {
-          if (type !== 'empty') {
-            const { x, y } = getBubblePosition(r, c);
-            newBubbles.push({
-              id: `ai-${r}-${c}-${Date.now()}`,
-              type: type as BubbleType,
-              row: r,
-              col: c,
-              x,
-              y
-            });
-          }
-        });
-      });
+  };
 
-      setGameState(prev => ({
-        ...prev,
-        bubbles: newBubbles,
-        coins: prev.coins - 50,
-        isPaused: false,
-        isGameOver: false,
-        isLevelComplete: false
-      }));
-    } catch (e) {
-      toast({ variant: "destructive", title: "AI Error", description: "Could not generate stage." });
-    } finally {
-      setIsAiGenerating(false);
+  const renderTrajectory = () => {
+    if (aimAngle === null || gameState.isPaused || gameState.isGameOver || gameState.isLevelComplete || gameState.isProcessing) return null;
+    
+    const width = containerRef.current?.clientWidth || 400;
+    const startX = width / 2;
+    const startY = (containerRef.current?.clientHeight || 600) - 60;
+    
+    let currentX = startX;
+    let currentY = startY;
+    let currentAngle = aimAngle;
+    const points: string[] = [`${currentX},${currentY}`];
+    
+    const maxBounces = 1;
+    for (let i = 0; i <= maxBounces; i++) {
+        const dx = Math.cos(currentAngle) * 1000;
+        const dy = Math.sin(currentAngle) * 1000;
+        
+        // Find wall intersection
+        let intersectX, intersectY;
+        if (dx > 0) { // Right wall
+            const t = (width - currentX - BUBBLE_RADIUS) / dx;
+            intersectX = width - BUBBLE_RADIUS;
+            intersectY = currentY + dy * t;
+            currentAngle = Math.PI - currentAngle;
+        } else { // Left wall
+            const t = (BUBBLE_RADIUS - currentX) / dx;
+            intersectX = BUBBLE_RADIUS;
+            intersectY = currentY + dy * t;
+            currentAngle = Math.PI - currentAngle;
+        }
+
+        if (intersectY < 0) { // Top wall
+            const t = -currentY / dy;
+            intersectX = currentX + dx * t;
+            intersectY = 0;
+            points.push(`${intersectX},${intersectY}`);
+            break;
+        }
+
+        points.push(`${intersectX},${intersectY}`);
+        currentX = intersectX;
+        currentY = intersectY;
     }
+
+    return (
+        <polyline 
+            points={points.join(' ')}
+            fill="none"
+            stroke="white"
+            strokeWidth="1.5"
+            strokeDasharray="6 8"
+            className="opacity-30"
+        />
+    );
   };
 
   return (
     <div className={cn("game-container shadow-2xl overflow-hidden touch-none select-none relative bg-black", isShaking && "shake")}>
-      {/* HUD */}
       <div className="absolute top-0 left-0 right-0 p-4 z-10 flex justify-between items-center bg-black/60 backdrop-blur-xl border-b border-white/10">
         <div className="flex flex-col">
           <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Stage</span>
-          <span className="text-2xl font-black text-primary">{gameState.level} / 500</span>
+          <span className="text-2xl font-black text-primary">{gameState.level}</span>
         </div>
         
         <div className="flex flex-col items-center">
-          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">High Score</span>
-          <div className="flex items-center gap-2">
-            <Trophy className="w-4 h-4 text-yellow-500" />
-            <span className="text-xl font-bold text-white">{gameState.highScore}</span>
-          </div>
+            <div className="flex items-center gap-1 mb-1">
+                <Coins className="w-3 h-3 text-yellow-500" />
+                <span className="text-xs font-bold text-white">{gameState.coins}</span>
+            </div>
+            <div className="flex items-center gap-2">
+                <Trophy className="w-4 h-4 text-yellow-500" />
+                <span className="text-xl font-bold text-white">{gameState.highScore}</span>
+            </div>
         </div>
 
         <div className="flex flex-col items-end">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Current</span>
+            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Score</span>
             <span className="text-xl font-black text-white">{gameState.score}</span>
         </div>
       </div>
 
-      {/* GAME BOARD */}
       <div 
         ref={containerRef}
         className="relative w-full h-full pt-20 overflow-hidden cursor-crosshair"
@@ -445,21 +478,10 @@ export default function PopQuest() {
         onTouchMove={handleInteraction}
       >
         <svg className="w-full h-full pointer-events-none">
-          {aimAngle !== null && !gameState.isPaused && !gameState.isGameOver && !gameState.isLevelComplete && (
-             <line 
-                x1={containerRef.current?.clientWidth ? containerRef.current.clientWidth / 2 : 200}
-                y1={containerRef.current?.clientHeight ? containerRef.current.clientHeight - 60 : 540}
-                x2={(containerRef.current?.clientWidth || 400) / 2 + Math.cos(aimAngle) * 800}
-                y2={(containerRef.current?.clientHeight || 600) - 60 + Math.sin(aimAngle) * 800}
-                stroke="white"
-                strokeWidth="1.5"
-                strokeDasharray="6 8"
-                className="opacity-30"
-             />
-          )}
+          {renderTrajectory()}
 
           {gameState.bubbles.map(bubble => (
-            <g key={bubble.id} transform={`translate(${bubble.x},${bubble.y})`}>
+            <g key={bubble.id} transform={`translate(${bubble.x},${bubble.y})`} className={cn(bubble.isPopping && "bubble-pop", bubble.isFalling && "bubble-fall")}>
               <circle
                 r={BUBBLE_RADIUS - 1}
                 fill={bubble.type === 'rock' ? '#222' : (BUBBLE_COLOR_MAP[bubble.type as BubbleColor] || '#444')}
@@ -472,7 +494,7 @@ export default function PopQuest() {
                   <path d="M-6,-6 L6,6 M-6,6 L6,-6" stroke="#555" strokeWidth="2" />
               )}
               {gameState.colorblindMode && bubble.type in BUBBLE_SYMBOL_MAP && (
-                <text textAnchor="middle" dominantBaseline="middle" fill="white" fontSize="14" fontWeight="bold">
+                <text textAnchor="middle" dominantBaseline="middle" fill="white" fontSize="14" fontWeight="bold" opacity={bubble.isPopping ? 0 : 1}>
                   {BUBBLE_SYMBOL_MAP[bubble.type as BubbleColor]}
                 </text>
               )}
@@ -484,9 +506,8 @@ export default function PopQuest() {
               <circle
                 r={BUBBLE_RADIUS + 1}
                 fill={p.type === 'fireball' ? '#FF8E4D' : p.type === 'bomb' ? '#EC0A1E' : p.type === 'rainbow' ? 'white' : (BUBBLE_COLOR_MAP[p.type as BubbleColor] || '#444')}
-                className={cn("bubble-shadow", p.type === 'rainbow' && "animate-rainbow")}
+                className={cn("bubble-shadow", (p.type === 'rainbow' || p.type === 'fireball') && "animate-rainbow")}
               />
-              {p.type === 'rainbow' && <circle r={BUBBLE_RADIUS} className="animate-rainbow" />}
             </g>
           ))}
 
@@ -495,7 +516,7 @@ export default function PopQuest() {
             <circle
               r={BUBBLE_RADIUS}
               fill={activePowerup === 'fireball' ? '#FF8E4D' : activePowerup === 'bomb' ? '#EC0A1E' : activePowerup === 'rainbow' ? 'white' : (BUBBLE_COLOR_MAP[gameState.nextBubble as BubbleColor] || '#444')}
-              className={cn("bubble-shadow transition-colors duration-200", activePowerup === 'rainbow' && "animate-rainbow")}
+              className={cn("bubble-shadow transition-all duration-200 hover:scale-110 cursor-pointer", activePowerup === 'rainbow' && "animate-rainbow")}
             />
           </g>
 
@@ -504,10 +525,15 @@ export default function PopQuest() {
                   {comboText.text}
               </text>
           )}
+
+          {scorePopups.map(p => (
+              <text key={p.id} x={p.x} y={p.y} textAnchor="middle" fill="white" fontSize="16" fontWeight="bold" className="animate-float opacity-0">
+                  {p.text}
+              </text>
+          ))}
         </svg>
       </div>
 
-      {/* FOOTER */}
       <div className="absolute bottom-0 left-0 right-0 p-4 flex justify-around items-center bg-black/80 backdrop-blur-xl border-t border-white/10">
         <Button 
             variant="ghost" 
@@ -538,15 +564,14 @@ export default function PopQuest() {
 
         <Button 
             disabled={isAiGenerating}
-            onClick={handleAiLevel}
+            onClick={() => setIsAiGenerating(true)}
             variant="default" className="flex flex-col gap-0 h-16 px-6 rounded-2xl bg-primary hover:bg-primary/90"
         >
-          {isAiGenerating ? <RotateCcw className="w-5 h-5 animate-spin" /> : <ArrowUp className="w-5 h-5" />}
-          <span className="text-[10px] font-black uppercase">Gen AI</span>
+          <ShoppingCart className="w-5 h-5" />
+          <span className="text-[10px] font-black uppercase">Store</span>
         </Button>
       </div>
 
-      {/* OVERLAYS */}
       {(gameState.isPaused || gameState.isGameOver || gameState.isLevelComplete) && (
         <div className="absolute inset-0 bg-black/90 backdrop-blur-md z-50 flex items-center justify-center p-6">
           <Card className="w-full max-w-sm p-8 text-center border-white/10 bg-neutral-900 shadow-2xl">
@@ -583,16 +608,10 @@ export default function PopQuest() {
                     <Play className="w-8 h-8 mr-3 fill-current" />
                     {gameState.score > 0 ? 'Resume' : 'Start'}
                   </Button>
-                  <div className="flex gap-4 mt-2">
-                    <Button variant="outline" onClick={toggleColorblind} className="flex-1 py-6 rounded-xl border-white/10 bg-white/5 font-bold">
+                  <Button variant="outline" onClick={toggleColorblind} className="py-6 rounded-xl border-white/10 bg-white/5 font-bold">
                         {gameState.colorblindMode ? <EyeOff className="w-4 h-4 mr-2" /> : <Eye className="w-4 h-4 mr-2" />}
-                        Mode
-                    </Button>
-                    <Button variant="outline" className="flex-1 py-6 rounded-xl border-white/10 bg-white/5 font-bold">
-                        <Coins className="w-4 h-4 mr-2 text-yellow-500" />
-                        {gameState.coins}
-                    </Button>
-                  </div>
+                        Accessibility Mode
+                  </Button>
                 </div>
               </>
             )}

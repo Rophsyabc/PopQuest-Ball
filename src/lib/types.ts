@@ -32,6 +32,7 @@ export interface GameState {
   isGameOver: boolean;
   isPaused: boolean;
   isLevelComplete: boolean;
+  isProcessing: boolean; // New: prevents shooting while animations are playing
   consecutivePops: number;
   coins: number;
   colorblindMode: boolean;
