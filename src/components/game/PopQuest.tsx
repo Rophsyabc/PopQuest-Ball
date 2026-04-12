@@ -27,15 +27,12 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { 
   Trophy, 
-  Settings, 
   Play, 
   RotateCcw, 
   Eye, 
   EyeOff, 
   Zap, 
   Bomb, 
-  Home,
-  Info,
   Coins,
   ArrowUp,
   Sparkles,
@@ -73,11 +70,19 @@ export default function PopQuest() {
   const requestRef = useRef<number>(null);
   const audioInitialized = useRef(false);
 
-  // Initialize High Score
+  // Initialize High Score & Daily Reward
   useEffect(() => {
     const saved = localStorage.getItem('popQuestHighScore');
     if (saved) {
       setGameState(prev => ({ ...prev, highScore: parseInt(saved) }));
+    }
+
+    const lastReward = localStorage.getItem('popQuestLastReward');
+    const today = new Date().toDateString();
+    if (lastReward !== today) {
+        setGameState(prev => ({ ...prev, coins: prev.coins + 50 }));
+        localStorage.setItem('popQuestLastReward', today);
+        toast({ title: "Daily Bonus!", description: "You received 50 coins for playing today." });
     }
   }, []);
 
@@ -94,9 +99,7 @@ export default function PopQuest() {
           const noise = new Tone.NoiseSynth().toDestination();
           noise.triggerAttackRelease("16n");
       }
-    } catch (e) {
-      // Audio fails silently to prevent game hang
-    }
+    } catch (e) {}
   };
 
   const startNewGame = useCallback((level: number = 1) => {
@@ -133,7 +136,7 @@ export default function PopQuest() {
     }
     playSound('shoot');
 
-    const speed = 16; // Increased speed for production feel
+    const speed = 18; // Precise speed
     const vx = Math.cos(angle) * speed;
     const vy = Math.sin(angle) * speed;
 
@@ -171,73 +174,63 @@ export default function PopQuest() {
     setGameState(prev => {
       if (prev.projectiles.length === 0) return prev;
 
-      const updatedProjectiles = prev.projectiles.map(p => ({
-        ...p,
-        x: p.x + p.vx,
-        y: p.y + p.vy
-      }));
-
-      const p = updatedProjectiles[0];
+      const p = prev.projectiles[0];
+      const newX = p.x + p.vx;
+      const newY = p.y + p.vy;
       const width = containerRef.current?.clientWidth || 400;
 
-      // Wall bounce logic (snappy)
-      if (p.x - BUBBLE_RADIUS <= 0) {
-        p.x = BUBBLE_RADIUS;
-        p.vx *= -1;
-      } else if (p.x + BUBBLE_RADIUS >= width) {
-        p.x = width - BUBBLE_RADIUS;
-        p.vx *= -1;
+      let vx = p.vx;
+      let x = newX;
+      
+      // Wall bounce
+      if (x - BUBBLE_RADIUS <= 0) {
+        x = BUBBLE_RADIUS;
+        vx *= -1;
+      } else if (x + BUBBLE_RADIUS >= width) {
+        x = width - BUBBLE_RADIUS;
+        vx *= -1;
       }
 
-      // Out of bounds safety
-      if (p.y < -BUBBLE_RADIUS || p.y > (containerRef.current?.clientHeight || 600) + 100) {
-        return { ...prev, projectiles: [] };
-      }
+      // Out of bounds
+      if (newY < -BUBBLE_RADIUS) return { ...prev, projectiles: [] };
 
       // Collision detection
       let collision = false;
       let targetRow = -1;
       let targetCol = -1;
 
-      // Ceiling collision
-      if (p.y - BUBBLE_RADIUS <= 0) {
+      // Ceiling hit
+      if (newY - BUBBLE_RADIUS <= 0) {
         collision = true;
         targetRow = 0;
-        targetCol = Math.max(0, Math.min(GRID_WIDTH - 1, Math.round((p.x - BUBBLE_RADIUS) / BUBBLE_DIAMETER)));
+        targetCol = Math.max(0, Math.min(GRID_WIDTH - 1, Math.round((x - BUBBLE_RADIUS) / BUBBLE_DIAMETER)));
       } else {
-        // Bubble collision
+        // Bubble collision check
         for (const b of prev.bubbles) {
-          const dx = p.x - b.x;
-          const dy = p.y - b.y;
+          const dx = x - b.x;
+          const dy = newY - b.y;
           const distSq = dx * dx + dy * dy;
-          if (distSq < (BUBBLE_DIAMETER * 0.9) ** 2) {
+          if (distSq < BUBBLE_DIAMETER * BUBBLE_DIAMETER) {
             collision = true;
-            // Snapping logic to hexagonal grid
-            targetRow = Math.round(p.y / ROW_HEIGHT);
+            // Snap to hex grid
+            targetRow = Math.round((newY - BUBBLE_RADIUS) / ROW_HEIGHT);
             const isEven = targetRow % 2 === 0;
             const offsetX = isEven ? BUBBLE_RADIUS : BUBBLE_DIAMETER;
-            targetCol = Math.max(0, Math.min(GRID_WIDTH - 1, Math.round((p.x - offsetX) / BUBBLE_DIAMETER)));
+            targetCol = Math.max(0, Math.min(GRID_WIDTH - 1, Math.round((x - offsetX) / BUBBLE_DIAMETER)));
             break;
           }
         }
       }
 
       if (collision) {
-        // Prevent stacking overlaps
-        const alreadyExists = prev.bubbles.some(b => b.row === targetRow && b.col === targetCol);
-        if (alreadyExists) {
-            // Push it to the next logical row if space is taken (simple fallback)
-            targetRow++;
-        }
-
-        const { x, y } = getBubblePosition(targetRow, targetCol);
+        const { x: snapX, y: snapY } = getBubblePosition(targetRow, targetCol);
         const newBubble: BubbleData = {
           id: `b-${targetRow}-${targetCol}-${Date.now()}`,
           type: p.type,
           row: targetRow,
           col: targetCol,
-          x,
-          y
+          x: snapX,
+          y: snapY
         };
 
         let currentBubbles = [...prev.bubbles, newBubble];
@@ -248,14 +241,14 @@ export default function PopQuest() {
         if (p.type === 'bomb') {
           playSound('explode');
           triggerShake();
-          const cluster = getExplosionCluster(newBubble, currentBubbles, 2.8);
+          const cluster = getExplosionCluster(newBubble, currentBubbles, 2.5);
           popsCount = cluster.length;
           scoreAdd = popsCount * 25;
           currentBubbles = currentBubbles.filter(b => !cluster.some(c => c.id === b.id));
         } else if (p.type === 'fireball') {
           playSound('explode');
           triggerShake();
-          const cluster = getExplosionCluster(newBubble, currentBubbles, 4.5);
+          const cluster = getExplosionCluster(newBubble, currentBubbles, 4.0);
           popsCount = cluster.length;
           scoreAdd = popsCount * 30;
           currentBubbles = currentBubbles.filter(b => !cluster.some(c => c.id === b.id));
@@ -271,7 +264,7 @@ export default function PopQuest() {
             if (floaters.length > 0) {
               droppedCount = floaters.length;
               scoreAdd += droppedCount * 40;
-              currentBubbles = currentBubbles.filter(b => !floaters.some(f => f.id === f.id));
+              currentBubbles = currentBubbles.filter(b => !floaters.some(f => f.id === b.id));
             }
           }
         }
@@ -320,7 +313,10 @@ export default function PopQuest() {
         };
       }
 
-      return { ...prev, projectiles: updatedProjectiles };
+      return { 
+        ...prev, 
+        projectiles: [{ ...p, x, y: newY, vx }] 
+      };
     });
 
     requestRef.current = requestAnimationFrame(update);
@@ -349,10 +345,9 @@ export default function PopQuest() {
     const shooterX = rect.width / 2;
     const shooterY = rect.height - 60;
 
-    // Constrain angle so it only shoots upwards
     let angle = Math.atan2(mouseY - shooterY, mouseX - shooterX);
-    if (angle > -0.1) angle = -0.1;
-    if (angle < -Math.PI + 0.1) angle = -Math.PI + 0.1;
+    if (angle > -0.15) angle = -0.15;
+    if (angle < -Math.PI + 0.15) angle = -Math.PI + 0.15;
     
     if (e.type === 'mousedown' || e.type === 'touchstart') {
         shootProjectile(angle);
@@ -377,7 +372,7 @@ export default function PopQuest() {
     try {
       const aiLevel = await generateChallengeLevel({
         levelNumber: gameState.level,
-        difficulty: gameState.level > 100 ? 'extreme' : gameState.level > 50 ? 'hard' : 'medium',
+        difficulty: gameState.level > 100 ? 'extreme' : 'medium',
         availableBubbleColors: BUBBLE_COLORS,
         gridWidth: GRID_WIDTH,
         gridHeight: GRID_HEIGHT,
@@ -410,7 +405,6 @@ export default function PopQuest() {
         isGameOver: false,
         isLevelComplete: false
       }));
-      toast({ title: "Custom Stage Active", description: "Spent 50 coins to generate this AI challenge." });
     } catch (e) {
       toast({ variant: "destructive", title: "AI Error", description: "Could not generate stage." });
     } finally {
@@ -451,7 +445,6 @@ export default function PopQuest() {
         onTouchMove={handleInteraction}
       >
         <svg className="w-full h-full pointer-events-none">
-          {/* Aim Line */}
           {aimAngle !== null && !gameState.isPaused && !gameState.isGameOver && !gameState.isLevelComplete && (
              <line 
                 x1={containerRef.current?.clientWidth ? containerRef.current.clientWidth / 2 : 200}
@@ -465,7 +458,6 @@ export default function PopQuest() {
              />
           )}
 
-          {/* Static Bubbles */}
           {gameState.bubbles.map(bubble => (
             <g key={bubble.id} transform={`translate(${bubble.x},${bubble.y})`}>
               <circle
@@ -487,7 +479,6 @@ export default function PopQuest() {
             </g>
           ))}
 
-          {/* Projectiles */}
           {gameState.projectiles.map(p => (
             <g key={p.id} transform={`translate(${p.x},${p.y})`}>
               <circle
@@ -499,7 +490,6 @@ export default function PopQuest() {
             </g>
           ))}
 
-          {/* Shooter Base */}
           <g transform={`translate(${containerRef.current?.clientWidth ? containerRef.current.clientWidth / 2 : 200}, ${containerRef.current?.clientHeight ? containerRef.current.clientHeight - 60 : 540})`}>
             <circle r="40" fill="#080808" stroke="white" strokeOpacity="0.1" strokeWidth="1" />
             <circle
@@ -509,7 +499,6 @@ export default function PopQuest() {
             />
           </g>
 
-          {/* Combo Multiplier UI */}
           {comboText && (
               <text x={comboText.x} y={comboText.y - 45} textAnchor="middle" fill="white" fontSize="20" fontWeight="900" className="animate-bounce">
                   {comboText.text}
@@ -518,7 +507,7 @@ export default function PopQuest() {
         </svg>
       </div>
 
-      {/* FOOTER - POWERUPS */}
+      {/* FOOTER */}
       <div className="absolute bottom-0 left-0 right-0 p-4 flex justify-around items-center bg-black/80 backdrop-blur-xl border-t border-white/10">
         <Button 
             variant="ghost" 
