@@ -18,7 +18,10 @@ export function createInitialGrid(level: number): Bubble[] {
   
   for (let r = 0; r < rowsToFill; r++) {
     for (let c = 0; c < (r % 2 === 0 ? GRID_WIDTH : GRID_WIDTH - 1); c++) {
-      const type = BUBBLE_COLORS[Math.floor(Math.random() * BUBBLE_COLORS.length)];
+      // Add some rocks/special bubbles based on level
+      let type: BubbleType = BUBBLE_COLORS[Math.floor(Math.random() * BUBBLE_COLORS.length)];
+      if (level > 3 && Math.random() < 0.05) type = 'rock';
+      
       const { x, y } = getBubblePosition(r, c);
       bubbles.push({
         id: `b-${r}-${c}`,
@@ -53,6 +56,8 @@ export function findNeighbors(row: number, col: number, bubbles: Bubble[]) {
 }
 
 export function findMatchingCluster(bubble: Bubble, bubbles: Bubble[]): Bubble[] {
+  if (bubble.type === 'rock') return [bubble];
+  
   const cluster: Bubble[] = [bubble];
   const queue: Bubble[] = [bubble];
   const visited = new Set<string>([bubble.id]);
@@ -93,6 +98,17 @@ export function findFloatingBubbles(bubbles: Bubble[]): Bubble[] {
   }
 
   return bubbles.filter(b => !connectedToTop.has(b.id));
+}
+
+export function getExplosionCluster(center: Bubble, bubbles: Bubble[], radius: number = 2): Bubble[] {
+  const cluster: Bubble[] = [];
+  for (const b of bubbles) {
+    const dist = Math.hypot(b.x - center.x, b.y - center.y);
+    if (dist < radius * BUBBLE_DIAMETER) {
+      cluster.push(b);
+    }
+  }
+  return cluster;
 }
 
 export function getRandomColor(): BubbleType {
