@@ -46,12 +46,12 @@ export interface GameState {
 export const BUBBLE_COLORS: BubbleColor[] = ['red', 'blue', 'green', 'yellow', 'purple', 'cyan'];
 
 export const BUBBLE_COLOR_MAP: Record<BubbleColor, string> = {
-  red: '#e60000',
-  blue: '#004de6',
-  green: '#00cc00',
-  yellow: '#e6e600',
-  purple: '#9900cc',
-  cyan: '#00cccc',
+  red: '#FF1A1A',
+  blue: '#1A75FF',
+  green: '#2BFF2B',
+  yellow: '#FFFF00',
+  purple: '#BF00FF',
+  cyan: '#00FFFF',
 };
 
 export const BUBBLE_SYMBOL_MAP: Record<BubbleColor, string> = {
