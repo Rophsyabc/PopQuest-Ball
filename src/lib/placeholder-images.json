@@ -1,3 +1,10 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "game-hero",
+      "description": "Retro bubble shooter concept illustration",
+      "imageUrl": "https://picsum.photos/seed/popquest/800/600",
+      "imageHint": "arcade game"
+    }
+  ]
 }
