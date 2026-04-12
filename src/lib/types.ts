@@ -32,7 +32,7 @@ export interface GameState {
   isGameOver: boolean;
   isPaused: boolean;
   isLevelComplete: boolean;
-  isProcessing: boolean; // New: prevents shooting while animations are playing
+  isProcessing: boolean;
   consecutivePops: number;
   coins: number;
   colorblindMode: boolean;
@@ -46,12 +46,12 @@ export interface GameState {
 export const BUBBLE_COLORS: BubbleColor[] = ['red', 'blue', 'green', 'yellow', 'purple', 'cyan'];
 
 export const BUBBLE_COLOR_MAP: Record<BubbleColor, string> = {
-  red: '#FF5252',
-  blue: '#448AFF',
-  green: '#4CAF50',
-  yellow: '#FFD740',
-  purple: '#E040FB',
-  cyan: '#00BCD4',
+  red: '#e60000',
+  blue: '#004de6',
+  green: '#00cc00',
+  yellow: '#e6e600',
+  purple: '#9900cc',
+  cyan: '#00cccc',
 };
 
 export const BUBBLE_SYMBOL_MAP: Record<BubbleColor, string> = {

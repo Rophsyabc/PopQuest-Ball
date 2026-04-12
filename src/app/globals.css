@@ -38,30 +38,21 @@
   }
 }
 
-.bubble-shadow {
-  box-shadow: inset -5px -5px 15px rgba(0,0,0,0.3), inset 5px 5px 15px rgba(255,255,255,0.1);
-}
-
 .game-container {
   max-width: 600px;
   margin: 0 auto;
   height: 100vh;
   position: relative;
   overflow: hidden;
-  background: radial-gradient(circle at center, #1a1a1a 0%, #050505 100%);
 }
 
 @keyframes rainbow {
-  0% { fill: #FF5252; }
-  20% { fill: #FFD740; }
-  40% { fill: #4CAF50; }
-  60% { fill: #00BCD4; }
-  80% { fill: #E040FB; }
-  100% { fill: #FF5252; }
+  0% { filter: hue-rotate(0deg); }
+  100% { filter: hue-rotate(360deg); }
 }
 
 .animate-rainbow {
-  animation: rainbow 1s linear infinite;
+  animation: rainbow 2s linear infinite;
 }
 
 @keyframes screen-shake {
@@ -86,11 +77,21 @@
 
 @keyframes fall {
   0% { transform: translateY(0); opacity: 1; }
-  100% { transform: translateY(500px); opacity: 0; }
+  100% { transform: translateY(800px) rotate(20deg); opacity: 0; }
 }
 
 @keyframes pop {
-  0% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.4); opacity: 0.5; }
+  0% { transform: scale(1); opacity: 1; filter: brightness(1); }
+  50% { transform: scale(1.4); opacity: 0.5; filter: brightness(2); }
   100% { transform: scale(0); opacity: 0; }
+}
+
+@keyframes float-up {
+  0% { transform: translateY(0); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translateY(-100px); opacity: 0; }
+}
+
+.animate-float {
+  animation: float-up 1s ease-out forwards;
 }
