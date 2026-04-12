@@ -12,18 +12,42 @@ export function getBubblePosition(row: number, col: number) {
   return { x, y };
 }
 
+/**
+ * Creates a procedurally generated grid for stage-based progression.
+ * Scales difficulty from level 1 to 500.
+ */
 export function createInitialGrid(level: number): Bubble[] {
   const bubbles: Bubble[] = [];
-  const rowsToFill = Math.min(6 + Math.floor(level / 5), 10);
   
+  // Difficulty Scaling
+  // Rows: Start at 5, max at 12
+  const rowsToFill = Math.min(5 + Math.floor(level / 40), 12);
+  
+  // Colors: Start with 3 colors, max at 6 (full palette)
+  const availableColorsCount = Math.min(3 + Math.floor(level / 80), 6);
+  const currentColors = BUBBLE_COLORS.slice(0, availableColorsCount);
+  
+  // Rock Chance: Increases with level (0% at start, up to 15% at late levels)
+  const rockChance = level < 10 ? 0 : Math.min(0.02 + (level / 1500), 0.15);
+
   for (let r = 0; r < rowsToFill; r++) {
-    for (let c = 0; c < (r % 2 === 0 ? GRID_WIDTH : GRID_WIDTH - 1); c++) {
-      let type: BubbleType = BUBBLE_COLORS[Math.floor(Math.random() * BUBBLE_COLORS.length)];
-      if (level > 3 && Math.random() < 0.05) type = 'rock';
+    const colsInRow = (r % 2 === 0 ? GRID_WIDTH : GRID_WIDTH - 1);
+    for (let c = 0; c < colsInRow; c++) {
+      // Deterministic but random-feeling pattern based on level
+      const seed = Math.sin(level * 100 + r * 10 + c) * 10000;
+      const randomValue = seed - Math.floor(seed);
+      
+      let type: BubbleType;
+      if (randomValue < rockChance) {
+        type = 'rock';
+      } else {
+        const colorIndex = Math.floor(randomValue * currentColors.length);
+        type = currentColors[colorIndex];
+      }
       
       const { x, y } = getBubblePosition(r, c);
       bubbles.push({
-        id: `b-${r}-${c}-${Date.now()}-${Math.random()}`,
+        id: `b-${r}-${c}-${level}-${Math.random().toString(36).substr(2, 9)}`,
         type,
         row: r,
         col: c,
@@ -32,11 +56,13 @@ export function createInitialGrid(level: number): Bubble[] {
       });
     }
   }
-  return bubbles;
+  
+  // Safety check: Ensure we don't start with an impossible level (too many rocks at bottom)
+  // We filter rocks from the bottom-most active row to prevent early blocks
+  return bubbles.map(b => (b.row === rowsToFill - 1 && b.type === 'rock') ? currentColors[0] : b);
 }
 
 export function findNeighbors(row: number, col: number, bubbles: Bubble[]) {
-  const neighbors: { row: number; col: number }[] = [];
   const isEven = row % 2 === 0;
   
   const potential = isEven 
@@ -51,23 +77,25 @@ export function findNeighbors(row: number, col: number, bubbles: Bubble[]) {
         { r: row + 1, c: col }, { r: row + 1, c: col + 1 }
       ];
 
+  // Optimization: use a map for faster neighbor lookup if needed, 
+  // but for 100-200 bubbles, simple find is okay.
   return potential.filter(p => bubbles.some(b => b.row === p.r && b.col === p.c));
 }
 
 export function findMatchingCluster(bubble: Bubble, bubbles: Bubble[]): Bubble[] {
-  if (bubble.type === 'rock') return [bubble];
+  if (bubble.type === 'rock') return [];
   
-  // For rainbow bubbles, we pick the first color they touch as the match color
   let matchType = bubble.type;
   if (matchType === 'rainbow') {
     const neighbors = findNeighbors(bubble.row, bubble.col, bubbles);
     const adjacentColors = neighbors
       .map(n => bubbles.find(b => b.row === n.row && b.col === n.col)?.type)
       .filter(t => t && BUBBLE_COLORS.includes(t as any));
+    
     if (adjacentColors.length > 0) {
       matchType = adjacentColors[0] as BubbleType;
     } else {
-      return [bubble]; // Just the rainbow bubble itself if it touches nothing matching
+      return [bubble];
     }
   }
 
@@ -82,7 +110,6 @@ export function findMatchingCluster(bubble: Bubble, bubbles: Bubble[]): Bubble[]
     for (const n of neighborsCoords) {
       const neighborBubble = bubbles.find(b => b.row === n.row && b.col === n.col);
       if (neighborBubble && !visited.has(neighborBubble.id)) {
-        // Rainbow matches anything, or regular match
         if (neighborBubble.type === matchType || neighborBubble.type === 'rainbow') {
           visited.add(neighborBubble.id);
           cluster.push(neighborBubble);
@@ -95,6 +122,8 @@ export function findMatchingCluster(bubble: Bubble, bubbles: Bubble[]): Bubble[]
 }
 
 export function findFloatingBubbles(bubbles: Bubble[]): Bubble[] {
+  if (bubbles.length === 0) return [];
+  
   const connectedToTop = new Set<string>();
   const queue: Bubble[] = bubbles.filter(b => b.row === 0);
   
@@ -116,11 +145,14 @@ export function findFloatingBubbles(bubbles: Bubble[]): Bubble[] {
   return bubbles.filter(b => !connectedToTop.has(b.id));
 }
 
-export function getExplosionCluster(center: Bubble, bubbles: Bubble[], radius: number = 2): Bubble[] {
+export function getExplosionCluster(center: Bubble, bubbles: Bubble[], radius: number = 2.5): Bubble[] {
   const cluster: Bubble[] = [];
+  const radiusSq = (radius * BUBBLE_DIAMETER) ** 2;
+  
   for (const b of bubbles) {
-    const dist = Math.hypot(b.x - center.x, b.y - center.y);
-    if (dist < radius * BUBBLE_DIAMETER) {
+    const dx = b.x - center.x;
+    const dy = b.y - center.y;
+    if (dx * dx + dy * dy < radiusSq) {
       cluster.push(b);
     }
   }
