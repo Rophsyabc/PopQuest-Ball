@@ -42,17 +42,27 @@ export interface GameState {
     bombCount: number;
     rainbowCount: number;
   };
+  theme: 'cyber' | 'glass' | 'retro'; // New themes
 }
 
 export const BUBBLE_COLORS: BubbleColor[] = ['red', 'blue', 'green', 'yellow', 'purple', 'cyan'];
 
 export const BUBBLE_COLOR_MAP: Record<BubbleColor, string> = {
-  red: '#FF0033',
-  blue: '#0066FF',
-  green: '#00FF33',
-  yellow: '#FFCC00',
-  purple: '#CC00FF',
-  cyan: '#00FFFF',
+  red: '#FF1E56', // Neon Pink
+  blue: '#00D2FF', // Electric Blue
+  green: '#54E346', // Acid Green
+  yellow: '#F9D923', // Bright Yellow
+  purple: '#A655F7', // Cyber Purple
+  cyan: '#00FAFF', // Cyber Cyan
+};
+
+export const NEON_EMISSIVE_MAP: Record<BubbleColor, string> = {
+  red: '#440011',
+  blue: '#001144',
+  green: '#114400',
+  yellow: '#444400',
+  purple: '#220044',
+  cyan: '#004444',
 };
 
 export const BUBBLE_SYMBOL_MAP: Record<BubbleColor, string> = {
