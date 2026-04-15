@@ -5,7 +5,8 @@ const config: CapacitorConfig = {
   appName: 'PopQuest Ball',
   webDir: 'out',
   server: {
-    androidScheme: 'https'
+    androidScheme: 'https',
+    androidHardwareAcceleration: false
   }
 };
 
